@@ -142,7 +142,11 @@ A handler's `as e` binding is deleted on exit. `else` runs only after normal com
 `finally` runs for ordinary errors and return/break/continue/exit; execution stopped by
 infrastructure cannot be caught or resumed, and does not run guest cleanup.
 Return or pass safe data such as `str(e)` or `e.args`, not the exception object itself.
-Imports and function declarations still belong at the top level, outside `try`.
+Imports may appear in module-level blocks, including try/if/loops/with, but not inside
+functions (including through eval/exec). Missing modules raise ModuleNotFoundError;
+missing public imported names raise ImportError. Neither loads code from outside the
+listed modules. Private imports, relative imports and import * remain blocked.
+Function declarations still belong at the top level, outside blocks.
 
 ### Subroutines: `def` works, with rules
 

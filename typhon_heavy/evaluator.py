@@ -980,11 +980,14 @@ class Evaluator:
         выданных прогону (`python_modules`). Фасад, не выданный прогону, сюда не попадает —
         и неотличим от несуществующего модуля.
         """
+        self.serotonin.stress(1)
         модули = {"math": builtins.get_module("math"), "tre": builtins.get_module("tre")}
         if self.script_fs is not None:
             модули["os"] = self.script_fs.os
             модули["os.path"] = self.script_fs.os_path
         for имя, пространство in self._модули_фасадов().items():
+            self.serotonin.stress(1)
+            self.serotonin.stress(len(имя))
             модули[имя] = пространство
         return модули
 
@@ -993,7 +996,16 @@ class Evaluator:
         from .values import DANGER_imports as _импорт
         return _импорт.модули_фасадов(self)
 
+    def _проверить_контекст_импорта(self, pos):
+        self.serotonin.stress(1)
+        if self._frame is not None:
+            # Строка exec разбирается отдельно: повторяем проверку в исполнителе.
+            raise TyphonError(ErrorKind.PYTHON_MISMATCH,
+                              "import inside a function is blocked, including eval/exec; "
+                              "move it to the top level", pos, mismatch="import-nested")
+
     def _exec_import(self, node):
+        self._проверить_контекст_импорта(node.pos)
         from .values import DANGER_imports as _импорт
         модули = self._модули_прогона()
         for полное, прозвище in node.names:
@@ -1019,15 +1031,18 @@ class Evaluator:
         return None
 
     def _exec_import_from(self, node):
+        self._проверить_контекст_импорта(node.pos)
         from .values import DANGER_imports as _импорт
         if node.level:
             # Относительный импорт — как модуль, которого нет (ТЗ 4.2).
             _импорт.нет_модуля(self, self._модули_прогона(), "." * node.level + node.module,
-                               node.pos)
+                               node.pos, relative=True)
         модули = self._модули_прогона()
-        модуль = _импорт.найти_модуль(self, модули, node.module, node.pos)
         if node.names and node.names[0][0] == "*":
-            _импорт.отказ_звёздочке(self, модуль, node.module, node.pos)
+            # Запрет формы не становится перехватываемым из-за отсутствия модуля.
+            self.serotonin.stress(len(node.module))
+            _импорт.отказ_звёздочке(self, модули.get(node.module), node.module, node.pos)
+        модуль = _импорт.найти_модуль(self, модули, node.module, node.pos)
         for имя, прозвище in node.names:
             вид, что = _импорт.член_модуля(self, модуль, node.module, имя, node.pos)
             куда = прозвище if прозвище is not None else имя

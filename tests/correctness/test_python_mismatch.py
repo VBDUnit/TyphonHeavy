@@ -149,12 +149,9 @@ class ПризнакиРасхождения(unittest.TestCase):
     ОЖИДАЕМЫЕ = (
         ("f = lambda x: x", "lambda"),
         ("class A:\n    1", "class"),
-        ("import os", "import"),
-        ("from os import path", "import"),
         # ⚠ `with` убран: с 0.9.0 он есть. `with` над незакрываемым — ошибка вида `type`.
         # Вместо него — новые признаки `import` (0.9.0):
         ("def f():\n    import math\n    1", "import-nested"),
-        ("if 1:\n    import math", "import-nested"),
         ("from math import *", "import-star"),
         ("with 1 as 2:\n    1", "with-target"),
         ("yield 5", "yield"),

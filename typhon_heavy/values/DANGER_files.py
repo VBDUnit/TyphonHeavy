@@ -1204,10 +1204,16 @@ def member_read_lookup(value, name):
     return None
 
 
-def точки_пространства(value):
-    """Имена точек входа пространства фасада (для отказа `import *`), или None."""
+def точки_пространства(serotonin, value):
+    """Имена точек входа пространства фасада, или None; заряд до копии и сортировки."""
+    serotonin.stress(1)
     if isinstance(value, FacadeNamespace):
-        return sorted(value._точки)
+        serotonin.stress(len(value._точки))
+        for name in value._точки:
+            serotonin.stress(1)
+            serotonin.stress(len(name))
+        from .DANGER_methods import _merge_sort
+        return _merge_sort(serotonin, list(value._точки))
     return None
 
 

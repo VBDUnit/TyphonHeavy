@@ -393,7 +393,7 @@ class TestSyntaxErrors(unittest.TestCase):
         """⚠ 0.9.0: `import` разбирается в инструкцию. Есть ли модуль — решает исполнение
         (у прогона свой набор модулей), разбор этого знать не может.
 
-        Отказ разбора остался для импорта не на верхнем уровне — это ошибка формы.
+        Отказ разбора остался для импорта внутри функции — это ошибка формы.
         """
         s = tree("import os.path as p, math").body[0]
         self.assertIsInstance(s, ast.Import)
@@ -402,7 +402,7 @@ class TestSyntaxErrors(unittest.TestCase):
         self.assertIsInstance(s, ast.ImportFrom)
         self.assertEqual((s.module, s.names, s.level), ("math", [("sqrt", "r"), ("pi", None)], 0))
         with self.assertRaises(TyphonError) as cm:
-            tree("if 1:\n    import os")
+            tree("def f():\n    import os")
         self.assertEqual(cm.exception.kind, ErrorKind.PYTHON_MISMATCH)
         self.assertEqual(cm.exception.mismatch, "import-nested")
 

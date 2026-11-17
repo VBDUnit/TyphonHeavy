@@ -12,6 +12,8 @@ PARENTS = {
     'KeyError': 'LookupError',
     'TypeError': 'Exception',
     'ValueError': 'Exception',
+    'ImportError': 'Exception',
+    'ModuleNotFoundError': 'ImportError',
     'NameError': 'Exception',
     'UnboundLocalError': 'NameError',
     'AttributeError': 'Exception',

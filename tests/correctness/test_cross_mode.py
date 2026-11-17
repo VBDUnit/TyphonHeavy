@@ -207,8 +207,8 @@ ERRORS = [
 OMITTED = [
     ("lambda", "g = lambda x: x"),
     ("class", "class C:\n    pass"),
-    # `import os` без файлов скрипта — модуля нет у прогона: тот же вид, теперь при исполнении.
-    ("import", "import os"),
+    # Звёздочный импорт остаётся терминальным запретом языка.
+    ("import-star", "from math import *"),
     ("except-star", "try:\n    pass\nexcept* Exception:\n    pass"),
     # ⚠ `with` убран: с 0.9.0 он есть (как `using` в C#). Поведение — test_with_statement.
     # ⚠ `genexpr` убран: с 0.11.1 генераторное выражение есть (вычисляется как список).

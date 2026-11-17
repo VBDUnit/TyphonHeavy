@@ -117,7 +117,8 @@ def to_error(serotonin, value):
     serotonin.stress(1)
     name = type_name(value._type)
     kinds = {'TypeError': ErrorKind.TYPE, 'NameError': ErrorKind.NAME,
-             'UnboundLocalError': ErrorKind.NAME, 'IndexError': ErrorKind.INDEX,
+             'UnboundLocalError': ErrorKind.NAME,
+             'ImportError': ErrorKind.NAME, 'ModuleNotFoundError': ErrorKind.NAME, 'IndexError': ErrorKind.INDEX,
              'KeyError': ErrorKind.KEY, 'ZeroDivisionError': ErrorKind.ZERO_DIVISION,
              'SyntaxError': ErrorKind.SYNTAX, 'AttributeError': ErrorKind.TYPE}
     parent = name

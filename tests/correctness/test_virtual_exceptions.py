@@ -78,7 +78,7 @@ class VirtualExceptions(unittest.TestCase):
 
     def test_terminal_skips_handlers_and_finally(self):
         for source in ['[].__class__','[].foo_','m=[].append','eval("class X: pass")',
-                       'eval("try: import math\\nexcept: pass")', 'while True: pass']:
+                       'eval("def f(): import math")', 'while True: pass']:
             s=Serotonin(20000);ev=Evaluator(s)
             code='events=[]\ndef f():\n try:\n'+''.join('  '+l+'\n' for l in source.splitlines())+' except:\n  events.append(1)\n finally:\n  events.append(2)\n  return 42\nf()'
             with self.subTest(source=source):
@@ -115,7 +115,7 @@ class VirtualExceptions(unittest.TestCase):
 
     def test_invalid_syntax_and_deferred_constructs(self):
         for code in ['try: pass','try: pass\nelse: pass','try: pass\nexcept: pass\nexcept ValueError: pass',
-                     'try: pass\nexcept* Exception: pass', 'try: import math\nexcept: pass',
+                     'try: pass\nexcept* Exception: pass',
                      'try:\n def f(): pass\nexcept: pass']:
             with self.subTest(code=code),self.assertRaises(TyphonError):run(code)
 

@@ -530,18 +530,13 @@ class _Parser:
 
     # ───────── import ─────────
 
-    def _только_верхний_уровень(self, позиция):
-        """`import` — только на верхнем уровне скрипта (или текста `exec`).
-
-        ⚠ Проверка в РАЗБОРЕ, а не в исполнении: импорт внутри `if` или `def` — ошибка формы,
-        и ловить её надо до того, как скрипт начнёт тратить запас. `self.depth` растёт в
-        каждом теле блока (`_parse_suite`), включая однострочное `if x: import m`.
-        """
-        if self.depth or self._уровень_функции:
+    def _импорт_вне_функции(self, позиция):
+        """Блоки модуля разрешены; локальные импорты в def пока запрещены."""
+        self.serotonin.stress(1)
+        if self._уровень_функции:
             self._error(_отказ(
-                "import works only at the top level of the script here: not inside `def`, "
-                "`if`, `for`, `while` or `with`. Move it to the top."),
-                позиция, mismatch="import-nested")
+                "import is allowed at module level, including its blocks, but not inside `def`. "
+                "Move it to the top level."), позиция, mismatch="import-nested")
 
     def _имя_модуля(self):
         """`a.b.c` → строка. Каждый компонент — имя, не ключевое слово."""
@@ -568,7 +563,7 @@ class _Parser:
 
     def _parse_import(self):
         p = self._advance().position                      # 'import'
-        self._только_верхний_уровень(p)
+        self._импорт_вне_функции(p)
         имена = []
         while True:
             полное = self._имя_модуля()
@@ -580,7 +575,7 @@ class _Parser:
 
     def _parse_from(self):
         p = self._advance().position                      # 'from'
-        self._только_верхний_уровень(p)
+        self._импорт_вне_функции(p)
         уровень = 0
         while self._at_op(".") or self._at_op("..."):
             уровень += len(self._advance().value)
