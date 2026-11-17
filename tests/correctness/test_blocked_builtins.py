@@ -20,7 +20,7 @@ class ВстроенноеPython_ЗАПРЕЩЕНО(unittest.TestCase):
 
     def test_вызов_и_значение(self):
         for код, имя in (("next([1, 2])", "next"), ("getattr(1, 'x')", "getattr"),
-                         ("x = open", "open"), ("ValueError", "ValueError")):
+                         ("x = open", "open"), ("ExceptionGroup", "ExceptionGroup")):
             with self.subTest(код=код):
                 r = прогон(код)
                 self.assertEqual(r.error.kind, "python_mismatch")

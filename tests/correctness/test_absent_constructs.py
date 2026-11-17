@@ -38,13 +38,11 @@ class AbsentConstructMessages(unittest.TestCase):
     #
     # 0.9.0: убраны и `import`, `from`, `with` — они появились. Их поведение проверяют
     # test_with_statement и test_import_statement.
-    WORDS = ("lambda", "class", "try", "except", "finally",
-             "raise", "yield", "async", "await", "nonlocal", "assert", "del")
+    WORDS = ("lambda", "class", "yield", "async", "await", "nonlocal", "del")
 
     SAMPLES = ("lambda x: x", "class A:\n    1",
-               "try:\n    1", "except E:\n    1", "finally:\n    1",
-               "raise E", "yield 5", "async def f():\n    1", "await x",
-               "nonlocal g", "assert 1 == 1", "del x")
+               "yield 5", "async def f():\n    1", "await x",
+               "nonlocal g", "del x")
 
     def _fail(self, src):
         # ⚠ 0.10.0: `del` есть по умолчанию; его отказ живёт при `allow_del=False`. Анализ
@@ -90,17 +88,15 @@ class AbsentConstructMessages(unittest.TestCase):
         # похожими на 180 символов.
         from typhon_heavy.lang.parser import ПРИПИСКА
         messages = {self._fail(src).replace(ПРИПИСКА, "").strip() for src in self.SAMPLES}
-        self.assertGreaterEqual(len(messages), 10)
+        self.assertGreaterEqual(len(messages), len(self.SAMPLES))
 
     def test_word_as_ordinary_name_still_works(self):
         # Главная опасность подсказки — ложные срабатывания. Эти слова НЕ являются ключевыми
         # для лексера, и код, который их так использует, обязан продолжать работать.
         for src, expected in (("class = 5\nclass", 5),
                               ("del = 7\ndel", 7),
-                              ("try = 1\ntry + 1", 2),
                               ("lambda = 2\nlambda * 3", 6),
                               ("import = 4\nimport - 1", 3),
-                              ("assert = 1\nassert if assert else 0", 1),
                               ("d = {'class': 3}\nd['class']", 3),
                               ("def_count = 5\ndef_count", 5),
                               ("lambda_x = 1\nlambda_x", 1)):

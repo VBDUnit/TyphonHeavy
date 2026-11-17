@@ -38,7 +38,7 @@ def opt(name, default, kw_ok=True):
 
 
 def _type_error(msg):
-    raise TyphonError(ErrorKind.TYPE, msg)
+    raise TyphonError(ErrorKind.TYPE, msg, guest_type='TypeError')
 
 
 def bind(serotonin, method_name, spec, args, kwargs, *, fill_defaults=False):
@@ -126,5 +126,5 @@ def bind_function(serotonin, name, params, expressions, defaults, args, kwargs):
         if value is _PENDING_DEFAULT:
             raise TyphonError(ErrorKind.NAME,
                              "default arguments of %s are not initialized; execute its def first "
-                             "or pass every argument explicitly" % name)
+                             "or pass every argument explicitly" % name, guest_type='NameError')
     return result

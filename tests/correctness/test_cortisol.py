@@ -370,7 +370,7 @@ class СеротонинНеТронут(unittest.TestCase):
         # Поверхность счётчика перечислена ЯВНО: всякое её расширение видно в диффе и
         # требует осознанного решения. Кортизол сюда не добавлялся — он лежит рядом.
         self.assertEqual(sorted(м for м in dir(сер) if not м.startswith("_")),
-                         ["remaining", "stress", "stress_magnitude"])
+                         ["check_running", "mark_terminal", "remaining", "stress", "stress_magnitude"])
 
     def test_organism_складывает_оба_не_смешивая(self):
         сер = Serotonin(1000)

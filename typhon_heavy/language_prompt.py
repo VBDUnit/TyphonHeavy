@@ -125,11 +125,24 @@ _ЧЕГО_НЕТ = """## WHAT IS FORBIDDEN HERE
 import        of the modules above works but is not needed; other modules are not available
 class         blocked
 lambda        blocked: a function cannot be passed or stored here
-try / except  blocked: any error ends the run at once, so check the condition first
+except*       blocked; ExceptionGroup is not available
 {FILES}network       none
 time          no clock, no date, no sleep
 randomness    no random module and no seed — see below
 ```
+
+### Exceptions
+
+Use ordinary `try / except / else / finally`, `except (TypeError, ValueError) as e`,
+bare `except:`, `raise`, `raise ValueError("message")`, `raise ... from ...`, and `assert`.
+Exception types and instances are virtual values: `type`, `isinstance`, `str`, `repr`,
+and read-only `e.args` work. `dir(e)` lists only `args`; no traceback or private members.
+Supported exception types (usual inheritance): {EXCEPTIONS}.
+A handler's `as e` binding is deleted on exit. `else` runs only after normal completion.
+`finally` runs for ordinary errors and return/break/continue/exit; execution stopped by
+infrastructure cannot be caught or resumed, and does not run guest cleanup.
+Return or pass safe data such as `str(e)` or `e.args`, not the exception object itself.
+Imports and function declarations still belong at the top level, outside `try`.
 
 ### Subroutines: `def` works, with rules
 
@@ -257,10 +270,10 @@ int("5")                    same name, called: type and conversion are one thing
 ```
 
 Types are ordinary values: compare them, print them, put them in a variable or a list.
-Anything class-like is forbidden here -- no inheritance, no attributes, no way to make your
-own. `isinstance` here means exactly "the type matches", nothing more.
+You cannot define classes or access their internals. `isinstance` means exactly "the type
+matches" for ordinary types; exception types also match their declared base types.
 
-**The full set of type names:**
+**Ordinary type names (exception types are listed above):**
 
 ```
 none  bool  int  float  str  bytes  list  tuple  dict  set  decimal
@@ -349,8 +362,8 @@ os.path.join  os.path.basename  os.path.dirname  os.path.splitext
 
 `os` is already here, no import needed.
 
-⚠ **An error ends the run** — there is no `try`. A missing file is an error, so check first:
-`if os.path.exists(p):`. The error is the usual one: `FileNotFoundError: [Errno 2] No such
+A missing file raises `FileNotFoundError`: catch it with `try/except` or check first
+with `if os.path.exists(p):`. The error is the usual one: `FileNotFoundError: [Errno 2] No such
 file or directory: 'data.csv'`. Some places can be read but not written, or not seen at all:
 that is the folder's rule, not something to work around.
 
@@ -659,7 +672,8 @@ def build(params=None):
     # `del` (0.10.0) — строка есть, только если флаг включён; выключен — шапка как в 0.9.x.
     шапка = шапка.replace("{DEL}\n", _СТРОКА_DEL if del_в_параметрах(params) else "")
 
-    чего_нет = _ЧЕГО_НЕТ.replace("{FILES}", "" if файлы else _СТРОКА_БЕЗ_ФАЙЛОВ)
+    from .exception_catalog import PARENTS
+    чего_нет = _ЧЕГО_НЕТ.replace("{EXCEPTIONS}", ", ".join(PARENTS)).replace("{FILES}", "" if файлы else _СТРОКА_БЕЗ_ФАЙЛОВ)
     with_ = _WITH.replace("{FILES_WITH}", " and files from `open`" if файлы else "")
     части = [
         шапка,

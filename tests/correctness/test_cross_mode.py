@@ -209,7 +209,7 @@ OMITTED = [
     ("class", "class C:\n    pass"),
     # `import os` без файлов скрипта — модуля нет у прогона: тот же вид, теперь при исполнении.
     ("import", "import os"),
-    ("try", "try:\n    pass\nexcept:\n    pass"),
+    ("except-star", "try:\n    pass\nexcept* Exception:\n    pass"),
     # ⚠ `with` убран: с 0.9.0 он есть (как `using` в C#). Поведение — test_with_statement.
     # ⚠ `genexpr` убран: с 0.11.1 генераторное выражение есть (вычисляется как список).
 ]

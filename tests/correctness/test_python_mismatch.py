@@ -76,8 +76,8 @@ class Приписка(unittest.TestCase):
 class ТекстыНаАнглийском(unittest.TestCase):
     """Их читает модель в англоязычном контексте: промпт на английском, код на английском."""
 
-    ОБРАЗЦЫ = ("f = lambda x: x", "class A:\n    1", "import os", "try:\n    1",
-               "yield 5", "del x", "assert 1", "raise E", "with a as b:\n    1",
+    ОБРАЗЦЫ = ("f = lambda x: x", "class A:\n    1", "import os",
+               "yield 5", "del x", "with a as b:\n    1",
                "nonlocal g", "async def f():\n    1", "@dec\ndef f():\n    1")
 
     def test_нет_кириллицы_в_текстах(self):
@@ -151,8 +151,6 @@ class ПризнакиРасхождения(unittest.TestCase):
         ("class A:\n    1", "class"),
         ("import os", "import"),
         ("from os import path", "import"),
-        ("try:\n    1", "try"),
-        ("raise E", "raise"),
         # ⚠ `with` убран: с 0.9.0 он есть. `with` над незакрываемым — ошибка вида `type`.
         # Вместо него — новые признаки `import` (0.9.0):
         ("def f():\n    import math\n    1", "import-nested"),
@@ -163,7 +161,6 @@ class ПризнакиРасхождения(unittest.TestCase):
         ("async def f():\n    1", "async"),
         ("await x", "async"),
         ("nonlocal g", "nonlocal"),
-        ("assert 1", "assert"),
         ("del x", "del"),
         ("@dec\ndef f():\n    1", "decorator"),
         ("x: int = 1", "annotation"),
@@ -211,10 +208,11 @@ class ПризнакиРасхождения(unittest.TestCase):
     def test_import_и_from_один_ключ(self):
         self.assertEqual(признак("import os"), признак("from os import path"))
 
-    def test_try_except_finally_один_ключ(self):
-        self.assertEqual(признак("try:\n    1"), "try")
-        self.assertEqual(признак("except E:\n    1"), "try")
-        self.assertEqual(признак("finally:\n    1"), "try")
+    def test_incomplete_exception_constructs_are_syntax_errors(self):
+        for code in ("try:\n    1", "except E:\n    1", "finally:\n    1"):
+            r = прогон(code)
+            self.assertEqual(r.error.kind, ErrorKind.SYNTAX)
+            self.assertIsNone(r.error.mismatch)
 
 
 class ПустоеЗначениеИЛитералы(unittest.TestCase):
@@ -362,7 +360,7 @@ class ЛожныеСрабатывания(unittest.TestCase):
     def test_конструкции_КОТОРЫХ_НЕТ_ВООБЩЕ_помечаются_обрубленными(self):
         # `class A` без двоеточия: допиши — не заработает, классов нет вовсе. Сказать
         # «допиши двоеточие» значит отправить дописывать бессмысленное.
-        for код, ключ in (("class A", "class"), ("try:", "try")):
+        for код, ключ in (("class A", "class"),):
             with self.subTest(код=код):
                 self.assertEqual(признак(код), ключ)
 

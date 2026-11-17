@@ -38,11 +38,11 @@ from ..lang import ast_nodes as ast
 
 
 def _type_err(msg):
-    raise TyphonError(ErrorKind.TYPE, msg, None)
+    raise TyphonError(ErrorKind.TYPE, msg, None, guest_type='TypeError')
 
 
 def _value_err(msg):
-    raise TyphonError(ErrorKind.VALUE, msg, None)
+    raise TyphonError(ErrorKind.VALUE, msg, None, guest_type='ValueError')
 
 
 def _arity(name, args, lo, hi):
@@ -117,6 +117,9 @@ def _public_type(v):
     эту точку; узнать об этом надо на первом же прогоне, а не через год."""
     if v is None:
         return "none"
+    from ..values import DANGER_exceptions as exceptions
+    if isinstance(v, exceptions.ExceptionValue):
+        return exceptions.type_name(v._type)
     t = type(v)
     if t is bool:
         return "bool"
@@ -377,7 +380,7 @@ def _b_float(ev, args, kwargs):
         try:
             return float(v)
         except OverflowError:
-            _value_err("int too large to convert to float")
+            raise TyphonError(ErrorKind.VALUE, "int too large to convert to float", guest_type="OverflowError")
     if type(v) is float:
         ev.serotonin.stress(1); return v
     if type(v) is str:
@@ -766,6 +769,16 @@ def _isinstance_check(ev, тип_значения, spec):
     ev.serotonin.stress(1)                                  # рекурсивно: стресс за каждую проверку
     if _типы.это_тип(spec):
         # Одиночки: сравнение сводится к тождеству.
+        from ..values import DANGER_exceptions as exceptions
+        actual = exceptions.type_name(тип_значения)
+        expected = exceptions.type_name(spec)
+        if actual is not None and expected is not None:
+            while actual is not None:
+                ev.serotonin.stress(1)
+                if actual == expected:
+                    return True
+                actual = exceptions.PARENTS[actual]
+            return False
         return тип_значения is spec
     if type(spec) is tuple:
         for s in spec:
@@ -986,7 +999,8 @@ def _run_nested(ev, code, name):
         if ошибка.position is None:
             raise
         raise TyphonError(ошибка.kind, "in the code passed to %s(), %s" % (name, ошибка.message),
-                          None, mismatch=ошибка.mismatch, debug=ошибка.debug)
+                          None, mismatch=ошибка.mismatch, debug=ошибка.debug,
+                          guest_type=ошибка.guest_type)
     # ⚠ Функции из вложенного кода кладутся в ТУ ЖЕ таблицу, что и объявленные в скрипте.
     #
     # Без этого `exec("def f(): ...")` разбирался, исполнялся — и функция исчезала: `_exec`

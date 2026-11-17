@@ -11,6 +11,9 @@ from .DANGER_member_names import is_public
 
 def interface_tables(serotonin, value, registry=None, type_registry=None):
     serotonin.stress(1)
+    from . import DANGER_exceptions as exceptions
+    if isinstance(value, exceptions.ExceptionValue):
+        return (exceptions.READ,)
     from . import DANGER_handles as handles
     if handles.is_handle(value):
         if (registry is None or type_registry is None
@@ -64,7 +67,7 @@ def member_names(serotonin, value, registry=None, type_registry=None):
 def has_member(serotonin, value, name, registry=None, type_registry=None):
     serotonin.stress(1)
     if not isinstance(name, str):
-        raise TyphonError(ErrorKind.TYPE, 'attribute name must be string')
+        raise TyphonError(ErrorKind.TYPE, 'attribute name must be string', guest_type='TypeError')
     serotonin.stress(len(name))
     if not is_public(name):
         return False

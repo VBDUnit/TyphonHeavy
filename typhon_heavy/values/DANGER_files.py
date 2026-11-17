@@ -261,7 +261,7 @@ def ошибка_файла(имя_errno, путь=None, путь2=None, уто�
         текст += ": " + _путь_для_текста(путь)
         if путь2 is not None:
             текст += " -> " + _путь_для_текста(путь2)
-    return TyphonError(ErrorKind.FILE, текст, None, debug=debug)
+    return TyphonError(ErrorKind.FILE, текст, None, debug=debug, guest_type=класс)
 
 
 def _перевести(e, путь, путь2=None):
@@ -312,7 +312,7 @@ def _через_оболочку(путь, действие, путь2=None, ser
 
 
 def _ошибка_типа(текст):
-    return TyphonError(ErrorKind.TYPE, текст)
+    return TyphonError(ErrorKind.TYPE, текст, guest_type='TypeError')
 
 
 def _ошибка_значения(текст):
@@ -534,7 +534,7 @@ class ScriptFile:
 
     def _открыт(self):
         if self._закрыт:
-            raise _ошибка_значения("I/O operation on closed file.")
+            raise TyphonError(ErrorKind.VALUE, "I/O operation on closed file.", guest_type="ValueError")
 
     def _читаемый(self):
         self._открыт()
@@ -831,7 +831,7 @@ def погасить_жетоны(отметка):
 
 def ошибка_файла_операции(что):
     """`io.UnsupportedOperation` — в Python наследник и `OSError`, и `ValueError`."""
-    return TyphonError(ErrorKind.FILE, "UnsupportedOperation: %s" % что)
+    return TyphonError(ErrorKind.FILE, "UnsupportedOperation: %s" % что, guest_type="OSError")
 
 
 def _нет_здесь(полное, доступно):
@@ -1194,7 +1194,7 @@ def member_read_lookup(value, name):
     if isinstance(value, FacadeNamespace):
         if name not in value._точки:
             raise TyphonError(ErrorKind.TYPE, "module %s has no attribute %s"
-                              % (_путь_для_текста(value._имя), _путь_для_текста(name)))
+                              % (_путь_для_текста(value._имя), _путь_для_текста(name)), guest_type='AttributeError')
         точка = value._точки[name]
 
         def член_пространства(serotonin):

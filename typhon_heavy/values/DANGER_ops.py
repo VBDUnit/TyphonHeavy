@@ -50,7 +50,12 @@ def _протокол():
 # ───────────────────────── ошибки-помощники ─────────────────────────
 
 def _err(kind, message):
-    return TyphonError(kind, message)
+    # Эти помощники обслуживают проверенные обычные операции; защитные пути ниже
+    # создают немаркированный TyphonError напрямую.
+    guest = {ErrorKind.TYPE: "TypeError", ErrorKind.VALUE: "ValueError",
+             ErrorKind.INDEX: "IndexError", ErrorKind.KEY: "KeyError",
+             ErrorKind.ZERO_DIVISION: "ZeroDivisionError"}.get(kind)
+    return TyphonError(kind, message, guest_type=guest)
 
 
 def _type_error(message):
@@ -78,6 +83,9 @@ def type_name(v):
 
     Для `type()` / `isinstance()` есть отдельная `builtins._public_type` — там своя схема.
     """
+    from . import DANGER_exceptions as exceptions
+    if isinstance(v, exceptions.ExceptionValue):
+        return exceptions.type_name(v._type)
     if v is None:
         return "NoneType"
     if isinstance(v, bool):
@@ -171,7 +179,8 @@ def _object_like_types():
         # Тип-значение сюда же: сравнивается ТОЖДЕСТВОМ, как и остальные объектоподобные.
         # Для типов это не приближение, а точное поведение — они одиночки, и двух объектов
         # с одним именем не бывает.
-        _OBJECT_LIKE_TYPES = (_lazy.LazySeq, _re.ReModule, _re.Pattern, _re.Match,
+        from .DANGER_exceptions import ExceptionValue
+        _OBJECT_LIKE_TYPES = (ExceptionValue, _lazy.LazySeq, _re.ReModule, _re.Pattern, _re.Match,
                               _math.MathModule, _probe.Probe, _типы.TyphonType,
                               _handles.CustomObjectHandler) + _files._ТИПЫ
                               # ⚠ Файл скрипта и модули `os` — объекты без содержательного
@@ -214,6 +223,9 @@ def truthiness(serotonin, v, registry=None):
     равенство и печать в него не лезут никогда (см. стражи на их строках).
     """
     serotonin.stress(1)
+    from .DANGER_exceptions import ExceptionValue
+    if isinstance(v, ExceptionValue):
+        return True
     if v is None:
         return False
     if isinstance(v, bool):
@@ -262,7 +274,7 @@ def truthiness(serotonin, v, registry=None):
                               debug="недействительный хэндл (нет в реестре прогона)")
         # 0.10.0: как Python — `@typhon_bool`, иначе `@typhon_len` (0 — ложь), иначе истина.
         return _протокол().истинность(serotonin, v)
-    _type_error("cannot determine truth value of this object")
+    raise TyphonError(ErrorKind.TYPE, "cannot determine truth value of this object")
 
 
 # ───────────────────────── размерные помощники ─────────────────────────
@@ -1009,7 +1021,7 @@ def _deep_equal(serotonin, a, b, level=0):
     # Раньше здесь стояло `return False`, и это была тихая ложь: значение оказывалось не равно
     # САМОМУ СЕБЕ, а `x in [x]` давало False. Попасть сюда можно только по нашей ошибке —
     # добавили тип в values/ и забыли и это место, и is_object_like. Молчать нельзя.
-    _type_error("internal error: cannot compare '%s' and '%s'"
+    raise TyphonError(ErrorKind.TYPE, "internal error: cannot compare '%s' and '%s'"
                 ""
                 % (type_name(a), type_name(b)))
 
@@ -1033,7 +1045,7 @@ def _compare(serotonin, a, b, level=0):
     na, nb = _num_kind(a), _num_kind(b)
     if na is not None and nb is not None:
         if {na, nb} == {"float", "decimal"}:
-            _type_error("comparison between 'float' and 'Decimal' is restricted")
+            raise TyphonError(ErrorKind.TYPE, "comparison between 'float' and 'Decimal' is restricted")
         x = int(a) if isinstance(a, bool) else a
         y = int(b) if isinstance(b, bool) else b
         if isinstance(x, Dec) or isinstance(y, Dec):
@@ -1412,7 +1424,7 @@ def delete_member(serotonin, value, name, registry=None, type_registry=None):
     if type(value) is _ХЭНДЛ:                                    # `@typhon_delattr`
         _протокол().удалить_атрибут(serotonin, value, name)
         return
-    _type_error("'%s' object attribute '%s' is read-only" % (type_name(value), name))
+    raise TyphonError(ErrorKind.TYPE, "'%s' object attribute '%s' is read-only" % (type_name(value), name))
 
 
 # ───────────────────────── доступ к методам («точка») ─────────────────────────
@@ -1445,7 +1457,7 @@ def resolve_method(serotonin, value, name, registry=None, type_registry=None):
     method = methods.lookup(value, name)
     if method is None:
         _нет_у_decimal(value, name)
-        _type_error("'%s' object has no attribute '%s'" % (type_name(value), name))
+        raise TyphonError(ErrorKind.TYPE, "'%s' object has no attribute '%s'" % (type_name(value), name), guest_type="AttributeError")
     return method
 
 
@@ -1500,7 +1512,7 @@ def resolve_member_read(serotonin, value, name, registry=None, type_registry=Non
         if methods.lookup(value, name) is not None:
             _член_как_значение(value, name)
         _нет_у_decimal(value, name)                 # `d.real`, `d.sqrt` без вызова
-        _type_error("'%s' object has no attribute '%s'" % (type_name(value), name))
+        raise TyphonError(ErrorKind.TYPE, "'%s' object has no attribute '%s'" % (type_name(value), name), guest_type="AttributeError")
     return getter
 
 
@@ -1547,7 +1559,7 @@ def resolve_member_write(serotonin, value, name, registry=None, type_registry=No
     from . import DANGER_methods as methods
     setter = methods.member_write_lookup(value, name)
     if setter is None:
-        _type_error("'%s' object attribute '%s' is read-only" % (type_name(value), name))
+        raise TyphonError(ErrorKind.TYPE, "'%s' object attribute '%s' is read-only" % (type_name(value), name))
     return setter
 
 

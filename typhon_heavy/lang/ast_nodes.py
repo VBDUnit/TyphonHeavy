@@ -110,6 +110,19 @@ class ExprStmt(Node):
     _fields = ("value",)           # выражение как инструкция
 
 
+class Try(Node):
+    _fields = ("body", "handlers", "orelse", "finalbody")
+
+class ExceptHandler(Node):
+    _fields = ("type", "target", "body")
+
+class Raise(Node):
+    _fields = ("value", "cause")
+
+class Assert(Node):
+    _fields = ("test", "message")
+
+
 class With(Node):
     """`with A as a, B: тело` — как `using` в C#: на выходе из блока объекты закрываются.
 

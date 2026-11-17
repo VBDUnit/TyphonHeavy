@@ -258,7 +258,10 @@ class TestOmittedFeaturesRejected(unittest.TestCase):
     def test_class(self):    self._check("class")
     def test_import(self):   self._check("import")
     def test_lambda(self):   self._check("lambda")
-    def test_try(self):      self._check("try")
+    def test_try(self):
+        for src in OMIT["try"]:
+            with self.subTest(src=src):
+                run_ty(src)
     def test_with(self):     self._check("with")
 
     def test_genexpr_СЧИТАЕТСЯ_как_в_Python(self):

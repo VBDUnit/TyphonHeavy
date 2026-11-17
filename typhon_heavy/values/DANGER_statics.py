@@ -14,11 +14,11 @@ _ДЛИНА_БИТ = 22
 _АРГУМЕНТЫ_БИТ = 14
 
 def _type_err(msg):
-    raise TyphonError(ErrorKind.TYPE, msg, None)
+    raise TyphonError(ErrorKind.TYPE, msg, None, guest_type='TypeError')
 
 
 def _value_err(msg):
-    raise TyphonError(ErrorKind.VALUE, msg, None)
+    raise TyphonError(ErrorKind.VALUE, msg, None, guest_type='ValueError')
 
 
 def _arity(name, args, lo, hi):

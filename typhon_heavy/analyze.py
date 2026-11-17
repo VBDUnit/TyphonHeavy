@@ -34,6 +34,8 @@ def _external_names():
     # ⚠ 0.9.0: `os` и `open` — имена ЯЗЫКА при файлах скрипта (`script_files`). Анализ про
     # флаг прогона не знает, но входом они не бывают ни при каком флаге: без него прогон
     # откажет на самом имени, с ним — имя есть. Предложить хосту дать вход `os` — ложь.
+    from .exception_catalog import PARENTS
+    names |= set(PARENTS)
     names |= {"os", "open"}
     return names
 
@@ -167,6 +169,12 @@ class _NameWalker:
 
         if t == "For":                      # for target in iter: ...
             self.walk(node.iter, False, deeper)
+            self.walk(node.target, True, deeper)
+            self.walk(node.body, False, deeper)
+            return
+
+        if t == "ExceptHandler":
+            self.walk(node.type, False, deeper)
             self.walk(node.target, True, deeper)
             self.walk(node.body, False, deeper)
             return

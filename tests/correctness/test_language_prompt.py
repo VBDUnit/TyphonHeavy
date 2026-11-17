@@ -270,7 +270,7 @@ class СодержаниеПромптаЯзыка(unittest.TestCase):
         # ⚠ Потолок 14500 (0.10.0): строка `del` в «WHAT IS THERE» (по умолчанию `del` есть)
         # с оговоркой, что объект пакета `del` не освобождает, — без неё агент сочтёт
         # `del img` закрытием и будет копить живые объекты.
-        self.assertLess(len(self.промпт), 15000)  # добавлены дефолты и виртуальная интроспекция
+        self.assertLess(len(self.промпт), 16500)  # добавлены виртуальные исключения и правила обработки
 
 
 class ТриФункцииПромпта(unittest.TestCase):
@@ -746,10 +746,10 @@ class ПромптГоворитПравду(unittest.TestCase):
 
     # ── заблокированное, о чём молчали ──
 
-    def test_try_пока_запрещен_а_именованные_аргументы_разрешены(self):
+    def test_try_и_именованные_аргументы_разрешены(self):
         self.assertIn("try / except", self.промпт)
         self.assertIn("f(2, b=3)", self.промпт)
-        self.assertFalse(_прогнать("try:\n    1\nexcept:\n    2").ok)
+        self.assertTrue(_прогнать("try:\n    1\nexcept:\n    2").ok)
         result = _прогнать("def f(a):\n    return a\nf(a=1)")
         self.assertTrue(result.ok)
         self.assertEqual(result.value, 1)

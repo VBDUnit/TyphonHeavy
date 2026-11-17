@@ -91,3 +91,7 @@ python -m unittest discover -s tests -t .
 Код — [Apache License 2.0](LICENSE). Документация — CC BY 4.0.
 
 Copyright (c) 2026 Dmitry Moskvin (VBDUnit)
+
+В языке поддержаны виртуальные исключения, `try/except/else/finally`, `raise` и `assert`.
+Обычные ошибки можно обработать; защитные и инфраструктурные отказы завершают прогон.
+Подробный контракт и границы — в [Typhon.md](Typhon.md#виртуальные-исключения-и-обработка-ошибок).
