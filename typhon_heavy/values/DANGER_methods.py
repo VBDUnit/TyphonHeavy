@@ -1789,6 +1789,10 @@ def lookup(value, name):
     """Найти реализацию метода `name` для значения `value` по белому списку.
     Возвращает обёртку bound(serotonin, args, kwargs) (связывание по спецификации) или None.
     bool проверяется отдельной веткой до int и получает таблицу int (bool — подтип int)."""
+    from . import DANGER_types as types
+    if types.это_тип(value):
+        from .DANGER_statics import lookup as static_lookup
+        return static_lookup(value, name)
     from . import DANGER_regex as _re     # re-семейство (модуль/шаблон/совпадение) — свои методы
     if _re.is_regex_value(value):
         return _re.lookup(value, name)
@@ -1798,30 +1802,7 @@ def lookup(value, name):
     from . import DANGER_files as _files   # файл скрипта, модули os / os.path — свои таблицы
     if _files.is_file_value(value):
         return _files.lookup(value, name)
-    if isinstance(value, str):
-        table = _STR_METHODS
-    elif isinstance(value, bytes):
-        table = _BYTES_METHODS
-    elif isinstance(value, bool):
-        table = _INT_METHODS                       # bool — подтип int (как в Python: True.bit_length() → 1)
-    elif isinstance(value, int):
-        table = _INT_METHODS
-    elif isinstance(value, float):
-        table = _FLOAT_METHODS
-    elif isinstance(value, list):
-        table = _LIST_METHODS
-    elif isinstance(value, tuple):
-        table = _TUPLE_METHODS
-    elif isinstance(value, ddict.TyphonDict):
-        table = _DICT_METHODS
-    elif isinstance(value, sv.TyphonSet):
-        table = _SET_METHODS
-    else:
-        from . import DANGER_decimal as _dec      # Decimal — отложенный импорт (избегаем кольца)
-        if isinstance(value, _dec.Dec):
-            table = _DEC_METHODS
-        else:
-            return None
+    table = method_table(value)
     impl = table.get(name)
     if impl is None:
         return None
@@ -1861,3 +1842,36 @@ def member_write_lookup(value, name):
     if _probe.is_probe(value):
         return _probe.member_write_lookup(value, name)
     return None
+
+
+def method_table(value):
+    """Сама таблица примитивного типа: общая для вызова и описания интерфейса."""
+    from . import DANGER_types as types
+    if types.это_тип(value):
+        from .DANGER_statics import table_for
+        return table_for(value)
+    if isinstance(value, str):
+        table = _STR_METHODS
+    elif isinstance(value, bytes):
+        table = _BYTES_METHODS
+    elif isinstance(value, bool):
+        table = _INT_METHODS                       # bool — подтип int (как в Python: True.bit_length() → 1)
+    elif isinstance(value, int):
+        table = _INT_METHODS
+    elif isinstance(value, float):
+        table = _FLOAT_METHODS
+    elif isinstance(value, list):
+        table = _LIST_METHODS
+    elif isinstance(value, tuple):
+        table = _TUPLE_METHODS
+    elif isinstance(value, ddict.TyphonDict):
+        table = _DICT_METHODS
+    elif isinstance(value, sv.TyphonSet):
+        table = _SET_METHODS
+    else:
+        from . import DANGER_decimal as _dec      # Decimal — отложенный импорт (избегаем кольца)
+        if isinstance(value, _dec.Dec):
+            table = _DEC_METHODS
+        else:
+            return {}
+    return table

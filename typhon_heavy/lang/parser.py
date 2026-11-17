@@ -723,6 +723,9 @@ class _Parser:
         имя = self._advance().value
         self._expect_op("(")
         параметры = []
+        имена_параметров = set()
+        умолчания = []
+        есть_умолчание = False
         while not self._at_op(")"):
             if параметры:
                 self._expect_op(",")
@@ -745,17 +748,18 @@ class _Parser:
                 # Помечается только полная форма: `def f(a:)` неверна и в Python.
                 полная = self._peek(1).type == Tok.NAME
                 self._error(_АННОТАЦИЯ_ТИПА, mismatch="annotation" if полная else None)
+            умолчание = None
             if self._at_op("="):
-                # ⚠ Помечается только ПОЛНАЯ форма: за `=` должно стоять значение.
-                # `def f(a=)` — обрубок, неверный и в Python; сказать про него «нет значений
-                # по умолчанию» значит увести от настоящей причины (не дописано значение).
-                полная = self._peek(1).type in (Tok.NUMBER, Tok.STRING, Tok.NAME)
-                self._error(_отказ(
-                    "Default parameter values are blocked here: pass every argument "
-                    "explicitly at the call site."),
-                    mismatch="default-args" if полная else None)
-            if имя_п in параметры:
+                self._advance()
+                умолчание = self.parse_expr()
+                есть_умолчание = True
+            elif есть_умолчание:
+                self._error("non-default argument follows default argument")
+            умолчания.append(умолчание)
+            self.serotonin.stress(len(имя_п))
+            if имя_п in имена_параметров:
                 self._error("duplicate argument '%s' in function definition" % имя_п)
+            имена_параметров.add(имя_п)
             параметры.append(имя_п)
         self._expect_op(")")
         стрелка = self._peek(1)
@@ -769,7 +773,7 @@ class _Parser:
             тело = self._parse_suite()
         finally:
             self._уровень_функции -= 1
-        return self._new(ast.FuncDef, имя, параметры, тело, pos=p)
+        return self._new(ast.FuncDef, имя, параметры, тело, умолчания, pos=p)
 
     def _parse_while(self):
         p = self._advance().position                      # 'while'

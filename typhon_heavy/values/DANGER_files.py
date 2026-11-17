@@ -1152,7 +1152,7 @@ def lookup(value, name):
     elif isinstance(value, OsModule):
         impl = _ФУНКЦИИ_OS.get(name)
         if impl is None:
-            if name == "path":
+            if name in _OS_READ_NAMES:
                 return None
             raise _нет_здесь("os.%s" % name, _ДОСТУПНО_OS)
     elif isinstance(value, OsPathModule):
@@ -1164,10 +1164,14 @@ def lookup(value, name):
     return lambda serotonin, args, kwargs: impl(serotonin, value, args, kwargs)
 
 
+_FILE_READ_NAMES = ("name", "mode", "closed")
+_OS_READ_NAMES = ("path",)
+
+
 def member_read_lookup(value, name):
     """Читаемый член как геттер (serotonin) -> значение, или None."""
     if isinstance(value, ScriptFile):
-        if name not in ("name", "mode", "closed"):
+        if name not in _FILE_READ_NAMES:
             return None
 
         def член(serotonin):
@@ -1175,7 +1179,7 @@ def member_read_lookup(value, name):
             return _член_файла(value, name)
         return член
     if isinstance(value, OsModule):
-        if name == "path":
+        if name in _OS_READ_NAMES:
             def член_path(serotonin):
                 serotonin.stress(1)
                 return value._ctx.os_path

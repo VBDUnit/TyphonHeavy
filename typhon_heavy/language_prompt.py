@@ -88,6 +88,11 @@ methods         every method of the built-in types
 
 Identifiers may be in any language, including Cyrillic.
 
+Member names starting or ending with `_` are forbidden; underscores inside names are allowed.
+`dir(obj)` lists public members. `hasattr(obj, name)` checks declarations without reading a
+property: True does not guarantee a successful read or call. Methods can only be called,
+never stored. Existing static methods also work through type values: `T=float; T.fromhex("1")`.
+
 `Decimal` is exact decimal arithmetic, up to {DIGITS} significant digits: `Decimal(1) /
 Decimal(3)` gives {DIGITS} threes. Past that the last digit is rounded half to even, so do
 not rely on more precision than this. Use it where float rounding
@@ -142,7 +147,7 @@ area(3, 4)
 **Functions here are plain procedures.** What is allowed:
 
 ```
-def name(a, b):    positional parameters only
+def name(a, b=1):   parameters may have defaults; call with f(2, b=3)
 return value       optional — without it, the LAST EXPRESSION is the value
 global name        write to an outer variable; without it, assignment makes a local one
 ```
@@ -157,14 +162,14 @@ x, y = size(3, 4)
 ```
 
 **Order does not matter: a function may call one defined below it.** Names are resolved before
-the script runs, so mutual recursion works and you never need to sort functions by call order.
+the script runs, so mutual recursion works. Default expressions are evaluated once when the
+def statement executes. Before that statement, pass every parameter explicitly. A mutable
+default is shared between calls in this run; it is not recreated on each call.
 
 What is forbidden in functions here:
 
 ```
 nested def         functions live only at the top level
-default values     def f(a=1) — pass every argument explicitly
-keyword args       f(a=1) at the call — pass arguments by position
 *args / **kwargs   list the parameters by name
 f without ()       a function is not a value: it cannot be passed or stored
 decorators         none

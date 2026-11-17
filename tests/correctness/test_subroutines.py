@@ -125,7 +125,7 @@ class ЧегоУПодпрограммНЕТ(unittest.TestCase):
         self.проверить("return 5", "exit")
 
     def test_значения_по_умолчанию(self):
-        self.проверить("def f(a=1):\n    return a\nf()", "Default parameter values")
+        self.assertEqual(прогон("def f(a=1):\n    return a\nf()").value, 1)
 
     def test_распаковка_аргументов(self):
         self.проверить("def f(*a):\n    return 1\nf()", "list the parameters by name")
@@ -137,11 +137,11 @@ class ЧегоУПодпрограммНЕТ(unittest.TestCase):
         self.проверить("def f():\n    return 1\ndef f():\n    return 2\nf()", "defined twice")
 
     def test_неверное_число_аргументов(self):
-        self.проверить("def f(a, b):\n    return a\nf(1)", "positional argument")
+        self.проверить("def f(a, b):\n    return a\nf(1)", "missing required argument")
 
     def test_именованные_аргументы(self):
         # ⚠ public английский; проверяем по нему.
-        self.проверить("def f(a):\n    return a\nf(a=1)", "pass positionally")
+        self.assertEqual(прогон("def f(a):\n    return a\nf(a=1)").value, 1)
 
     def test_global_на_верхнем_уровне(self):
         self.проверить("global x\nx = 1", "not allowed at module level")

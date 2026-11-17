@@ -253,6 +253,7 @@ class _NameWalker:
         прочее читается из модуля.
         """
         self.functions[node.name] = len(node.params)
+        self.walk(node.defaults, False, level)
         вложенный = _NameWalker(self.serotonin)
         вложенный.walk(node.body, False, level)
         глобальные = вложенный.globals
@@ -292,6 +293,13 @@ class _NameWalker:
     def _maybe_dynamic(self, call, level=0):
         """eval(...)/exec(...): литеральную строку-код разбираем рекурсивно; вычисляемую — слепое пятно."""
         func = call.func
+        if isinstance(func, ast.Name) and func.id in ("dir", "hasattr"):
+            if (func.id == "hasattr" and len(call.args) == 2
+                    and isinstance(call.args[0], ast.Name)
+                    and isinstance(call.args[1], ast.Str)):
+                self.member_calls.setdefault(call.args[0].id, set()).add(call.args[1].value)
+            else:
+                self.dynamic_members = True
         if isinstance(func, ast.Name) and func.id in ("eval", "exec") and call.args:
             arg = call.args[0]
             if isinstance(arg, ast.Str):

@@ -187,7 +187,8 @@ def член_модуля(ev, модуль, имя_модуля, имя, pos):
     serotonin = ev.serotonin
     serotonin.stress(1)
     serotonin.stress(len(имя))
-    if имя.startswith("_"):
+    from .DANGER_member_names import is_public
+    if not is_public(имя):
         raise _нет_имени(имя, имя_модуля, pos)
     from . import DANGER_files as _files
     точки = _files.точки_пространства(модуль)

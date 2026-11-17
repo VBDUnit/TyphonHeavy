@@ -265,6 +265,7 @@ class Evaluator:
         # Почему одна: функции только нулевого уровня, вложенных не бывает. Поэтому и
         # `exec("def f(): ...")` изнутри функции кладёт `f` сюда же.
         self.functions = {}
+        self._function_defaults = {}  # только текущий прогон, не изменяем AST
         # Кадр вызова: словарь локальных имён либо None на верхнем уровне. Стека не заводим —
         # хватает текущего кадра: при вызове прежний держится в локальной переменной и
         # восстанавливается в `finally`.
@@ -767,7 +768,16 @@ class Evaluator:
                     self._функции_вложенного_кода.add(оператор.name)
 
     def _exec_funcdef(self, node):
-        """Исполнение `def` — пустышка: функция уже в таблице, собрана до запуска."""
+        """Дефолты вычисляются один раз на def, в текущем окружении."""
+        self.serotonin.stress(len(node.params))
+        values = []
+        for expr in node.defaults:
+            self.serotonin.stress(1)
+            values.append(self.eval_node(expr) if expr is not None else None)
+        # Дефолт может вызвать exec/функцию, удаляющую объявление. Не публикуем
+        # значения старого объявления под именем уже заменённого или удалённого.
+        if self.functions.get(node.name) is node:
+            self._function_defaults[node.name] = values
         return None
 
     def _exec_return(self, node):
@@ -991,6 +1001,7 @@ class Evaluator:
         # функции с одним именем снял бы не то, что видит чтение.
         if имя in self.functions:
             del self.functions[имя]
+            self._function_defaults.pop(имя, None)
             return
         if имя in self.names:
             del self.names[имя]
@@ -1000,7 +1011,7 @@ class Evaluator:
             return
         _имя_не_найдено(имя, узел.pos)
 
-    def _вызвать_функцию(self, объявление, аргументы, pos):
+    def _вызвать_функцию(self, объявление, аргументы, pos, keywords, defaults):
         """Вызвать подпрограмму. Возвращает её значение.
 
         ⚠ Глубина увеличивается ТА ЖЕ САМАЯ, что у выражений (`self.depth`), а не отдельная.
@@ -1010,18 +1021,12 @@ class Evaluator:
         Следствие принято осознанно: предел рекурсии зависит от того, что в теле. Рекурсия с
         тяжёлым телом опаснее рекурсии с лёгким — и теперь это видно.
         """
-        if len(аргументы) != len(объявление.params):
-            raise TyphonError(
-                ErrorKind.TYPE,
-                # Грамматика как у Python: «1 positional argument», «1 was given».
-                "%s() takes %d positional argument%s but %d %s given"
-                % (объявление.name, len(объявление.params),
-                   "" if len(объявление.params) == 1 else "s",
-                   len(аргументы), "was" if len(аргументы) == 1 else "were"), pos)
-
-        # Передача ПО ССЫЛКЕ, как в Python: копирование сделало бы функции бесполезными для
-        # списков. Оговорка «всё передаётся по значению» относится к границе с вызывающим.
-        новый_кадр = dict(zip(объявление.params, аргументы))
+        from .values.DANGER_argbind import bind_function
+        значения = bind_function(self.serotonin, объявление.name, объявление.params,
+                                  объявление.defaults,
+                                  defaults, аргументы, keywords)
+        self.serotonin.stress(len(объявление.params))
+        новый_кадр = dict(zip(объявление.params, значения))
 
         прежний_кадр, прежние_global = self._frame, self._globals
         прежние_присв = self._присваиваемые
@@ -1352,20 +1357,6 @@ class Evaluator:
         # x.метод(...) — порядок как в Python: объект, разрешение метода, потом аргументы (позиционные,
         # затем именованные). Связывание имён по спецификации метода прячется в обёртке слоя значений;
         # метод, не принимающий именованных аргументов, отвергнет их там же чистой ошибкой.
-        obj = attr_node.value
-        # Статический метод типа: ИмяТипа.attr(...), где имя НЕ затенено переменной (float.fromhex,
-        # dict.fromkeys). Имя типа не материализуется как значение — ловим паттерн здесь.
-        if isinstance(obj, ast.Name) and obj.id not in self.names and builtins.has_statics(obj.id):
-            impl = builtins.static_lookup(obj.id, attr_node.attr)
-            if impl is None:
-                raise TyphonError(ErrorKind.TYPE,
-                                  "type object '%s' has no attribute %r" % (obj.id, attr_node.attr),
-                                  attr_node.pos)
-            args = [self.eval_node(a) for a in arg_nodes]
-            kwargs = {}
-            for kw in kw_nodes:
-                kwargs[kw.arg] = self.eval_node(kw.value)
-            return builtins.call_static(self, obj.id, attr_node.attr, args, kwargs)
         value = self.eval_node(attr_node.value)
         method = ops.resolve_method(self.serotonin, value, attr_node.attr,
                                    self.registry, self.type_registry)   # нет метода → чистая ошибка
@@ -1390,13 +1381,18 @@ class Evaluator:
         # позвало бы встроенную, и автор скрипта не понял бы, почему его функция не
         # вызывается.
         if name in self.functions:
+            # Разрешаем цель ДО аргументов: их вычисление может удалить или
+            # переобъявить имя через exec. Текущий вызов держит своё объявление.
+            declaration = self.functions[name]
+            defaults = self._function_defaults.get(name)
             аргументы = [self.eval_node(а) for а in arg_nodes]
-            if kw_nodes:
-                raise TyphonError(
-                    ErrorKind.TYPE,
-                    "keyword arguments are not allowed here; pass positionally",
-                    name_node.pos)
-            return self._вызвать_функцию(self.functions[name], аргументы, name_node.pos)
+            keywords = {}
+            for kw in kw_nodes:
+                self.serotonin.stress(1)
+                self.serotonin.stress(len(kw.arg))
+                keywords[kw.arg] = self.eval_node(kw.value)
+            return self._вызвать_функцию(declaration, аргументы, name_node.pos,
+                                         keywords, defaults)
         if self._frame is not None and name in self._frame:
             значение = self._frame[name]
             return self._вызвать_значение(значение, arg_nodes, kw_nodes, name_node.pos)

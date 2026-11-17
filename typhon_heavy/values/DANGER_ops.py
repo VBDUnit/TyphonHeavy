@@ -1407,10 +1407,8 @@ def del_slice(serotonin, container, start, stop, step):
 def delete_member(serotonin, value, name, registry=None, type_registry=None):
     """`del value.name`. У значений языка удаляемых членов нет — текст как у записи."""
     serotonin.stress(ЦЕНА_DEL)
-    if not isinstance(name, str) or not name:
-        _type_error("attribute name must be a non-empty string")
-    if name.startswith("_"):
-        raise _err(ErrorKind.VALUE, "access to private attributes is restricted")
+    from .DANGER_member_names import check
+    check(name)
     if type(value) is _ХЭНДЛ:                                    # `@typhon_delattr`
         _протокол().удалить_атрибут(serotonin, value, name)
         return
@@ -1423,16 +1421,14 @@ def resolve_method(serotonin, value, name, registry=None, type_registry=None):
     """Разрешить обращение `value.name` как вызов метода по белому списку.
 
     Сама диспетчеризация «точки» — это операция, поэтому списывает стресс (>=1). Бан имён,
-    начинающихся с подчёркивания (служебные/дандеры) — ДО всякого белого списка. Затем поиск
+    начинающихся или заканчивающихся подчёркиванием — ДО всякого белого списка. Затем поиск
     в реестре методов по типу значения. Возвращает callable, который интерпретатор вызовет
     как method(serotonin, args, kwargs): связывание имён по спецификации метода — внутри обёртки.
     Чего нет в списке — чистая ошибка.
     """
     serotonin.stress(1)
-    if not isinstance(name, str) or not name:
-        _type_error("attribute name must be a non-empty string")
-    if name.startswith("_"):
-        raise _err(ErrorKind.VALUE, "access to private attributes is restricted")
+    from .DANGER_member_names import check
+    check(name)
     from . import DANGER_handles as _handles
     if _handles.is_handle(value):
         # ХЭНДЛ. Вся механика границы живёт в DANGER_calls: развернуть цель, проверить
@@ -1490,10 +1486,8 @@ def resolve_member_read(serotonin, value, name, registry=None, type_registry=Non
     Диспетчеризация — операция, берёт стресс (>=1). Имена с подчёркиванием забанены ДО списка.
     Возвращает связанный геттер (serotonin) -> результат; чего нет в списке чтения — чистая ошибка."""
     serotonin.stress(1)
-    if not isinstance(name, str) or not name:
-        _type_error("attribute name must be a non-empty string")
-    if name.startswith("_"):
-        raise _err(ErrorKind.VALUE, "access to private attributes is restricted")
+    from .DANGER_member_names import check
+    check(name)
     from . import DANGER_handles as _handles
     if _handles.is_handle(value):
         from . import DANGER_calls as _calls
@@ -1542,10 +1536,8 @@ def resolve_member_write(serotonin, value, name, registry=None, type_registry=No
     Берёт стресс (>=1), банит подчёркивания. Возвращает связанный сеттер (serotonin, new) -> None;
     чего нет в списке записи — чистая ошибка."""
     serotonin.stress(1)
-    if not isinstance(name, str) or not name:
-        _type_error("attribute name must be a non-empty string")
-    if name.startswith("_"):
-        raise _err(ErrorKind.VALUE, "access to private attributes is restricted")
+    from .DANGER_member_names import check
+    check(name)
     from . import DANGER_handles as _handles
     if _handles.is_handle(value):
         from . import DANGER_calls as _calls

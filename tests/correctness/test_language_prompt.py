@@ -163,7 +163,7 @@ class СодержаниеПромптаЯзыка(unittest.TestCase):
         # Рамка ожиданий — правилом среды, без сравнения с чужими языками («VB6» снято).
         self.assertIn("Functions here are plain procedures", self.промпт)
         self.assertNotIn("VB6", self.промпт)
-        for граница in ("nested def", "default values", "*args", "closures"):
+        for граница in ("nested def", "Default expressions", "*args", "closures"):
             with self.subTest(граница=граница):
                 self.assertIn(граница, self.промпт)
 
@@ -270,7 +270,7 @@ class СодержаниеПромптаЯзыка(unittest.TestCase):
         # ⚠ Потолок 14500 (0.10.0): строка `del` в «WHAT IS THERE» (по умолчанию `del` есть)
         # с оговоркой, что объект пакета `del` не освобождает, — без неё агент сочтёт
         # `del img` закрытием и будет копить живые объекты.
-        self.assertLess(len(self.промпт), 14500)
+        self.assertLess(len(self.промпт), 15000)  # добавлены дефолты и виртуальная интроспекция
 
 
 class ТриФункцииПромпта(unittest.TestCase):
@@ -746,13 +746,13 @@ class ПромптГоворитПравду(unittest.TestCase):
 
     # ── заблокированное, о чём молчали ──
 
-    def test_try_и_именованные_аргументы_названы_и_заблокированы(self):
+    def test_try_пока_запрещен_а_именованные_аргументы_разрешены(self):
         self.assertIn("try / except", self.промпт)
-        self.assertIn("keyword args", self.промпт)
-        for код in ("try:\n    1\nexcept:\n    2",
-                    "def f(a):\n    return a\nf(a=1)"):
-            with self.subTest(код=код):
-                self.assertFalse(_прогнать(код).ok)
+        self.assertIn("f(2, b=3)", self.промпт)
+        self.assertFalse(_прогнать("try:\n    1\nexcept:\n    2").ok)
+        result = _прогнать("def f(a):\n    return a\nf(a=1)")
+        self.assertTrue(result.ok)
+        self.assertEqual(result.value, 1)
 
     # ── числа и сообщения, которые промпт называет ──
 

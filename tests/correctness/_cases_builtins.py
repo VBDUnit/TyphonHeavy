@@ -12,6 +12,10 @@
 """
 
 СЛУЧАИ = {
+    "builtin.dir": ["'append' in dir([])", "'fromhex' in dir(float)",
+                    "'missing_member' in dir('')"],
+    "builtin.hasattr": ["hasattr([], 'append')", "hasattr(math, 'pi')",
+                        "hasattr([], 'missing_member')"],
     # ── преобразования и числа ──
     "builtin.abs": ["abs(-5)", "abs(5)", "abs(-1.5)", "abs(0)"],
     "builtin.bin": ["bin(5)", "bin(0)", "bin(-5)"],
