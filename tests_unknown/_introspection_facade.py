@@ -18,6 +18,24 @@ class InspectBox:
         self._reads += 1
         return self._reads
 
+    @typhon_visible('Return None.')
+    @property
+    def nothing(self) -> None:
+        self.milieu.organism.stress(1)
+        return None
+
+    @typhon_visible('Simulate an unexpected package error.')
+    @property
+    def broken(self) -> int:
+        self.milieu.organism.stress(1)
+        raise AttributeError('test fixture')
+
+    @typhon_visible('Charge for the property read.')
+    @property
+    def costly(self) -> int:
+        self.milieu.organism.stress(10 ** 7)
+        return 0
+
     @typhon_visible('Return the number of actual property reads.')
     def read_count(self) -> int:
         self.milieu.organism.stress(1)

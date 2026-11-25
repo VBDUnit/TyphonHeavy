@@ -19,7 +19,7 @@ def прогон(код):
 class ВстроенноеPython_ЗАПРЕЩЕНО(unittest.TestCase):
 
     def test_вызов_и_значение(self):
-        for код, имя in (("next([1, 2])", "next"), ("getattr(1, 'x')", "getattr"),
+        for код, имя in (("next([1, 2])", "next"), ("vars(1)", "vars"),
                          ("x = open", "open"), ("ExceptionGroup", "ExceptionGroup")):
             with self.subTest(код=код):
                 r = прогон(код)

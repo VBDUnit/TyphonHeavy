@@ -17,6 +17,7 @@
     "builtin.hasattr": ["hasattr([], 'append')", "hasattr(math, 'pi')",
                         "hasattr([], 'missing_member')"],
     # ── преобразования и числа ──
+    "builtin.getattr": ["getattr(math, 'pi')", "getattr([], 'missing', None)"],
     "builtin.abs": ["abs(-5)", "abs(5)", "abs(-1.5)", "abs(0)"],
     "builtin.bin": ["bin(5)", "bin(0)", "bin(-5)"],
     "builtin.oct": ["oct(8)", "oct(0)", "oct(-8)"],

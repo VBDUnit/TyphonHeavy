@@ -94,7 +94,7 @@ class Introspection(unittest.TestCase):
                        values=[typhon.create('InspectBox',as_='box')])
         r=run('names=dir(box)\n[hasattr(box,"expensive"),box.read_count(),names]',**options)
         self.assertTrue(r.ok,r.error)
-        self.assertEqual(r.value,[True,0,['close','expensive','read_count']])
+        self.assertEqual(r.value,[True,0,['broken','close','costly','expensive','nothing','read_count']])
         for code in ('box.close()\ndir(box)', 'box.close()\nhasattr(box,"expensive")'):
             r=run(code,**options)
             self.assertFalse(r.ok)
