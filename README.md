@@ -34,6 +34,8 @@ r = typhon_heavy.run("total = a + b\ntotal * 2", 1_000_000, inputs={"a": 2, "b":
 r.value                                                              # 10
 
 typhon_heavy.tre.findall(r"\d+", "a1 b22 c333")                      # ['1', '22', '333']
+
+typhon_heavy.run('import re\nre.findall(r"\\d+", "a1 b22")', 1_000_000).value  # ['1', '22']
 ```
 
 С фасадом — образец `facades/tablefacade.py`, таблица чисел:

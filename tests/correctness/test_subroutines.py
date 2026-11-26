@@ -127,8 +127,8 @@ class ЧегоУПодпрограммНЕТ(unittest.TestCase):
     def test_значения_по_умолчанию(self):
         self.assertEqual(прогон("def f(a=1):\n    return a\nf()").value, 1)
 
-    def test_распаковка_аргументов(self):
-        self.проверить("def f(*a):\n    return 1\nf()", "list the parameters by name")
+    def test_словарь_именованных_параметров_в_объявлении(self):
+        self.проверить("def f(**a):\n    return 1\nf()", "Use named parameters or a final `*rest`")
 
     def test_повторный_параметр(self):
         self.проверить("def f(a, a):\n    return a\nf(1, 2)", "duplicate argument")

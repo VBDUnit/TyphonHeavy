@@ -68,7 +68,7 @@ class ПромптНеМожетОтстать(unittest.TestCase):
         try:
             del встроенные._REGISTRY["hash"]
             промпт = язык.build()
-            строки = промпт[:промпт.index("## ⚠ MODULES")]
+            строки = промпт[:промпт.index("## MODULES")]
             self.assertNotIn(" hash", строки)
         finally:
             встроенные._REGISTRY.clear()
@@ -93,11 +93,11 @@ class ПромптНеМожетОтстать(unittest.TestCase):
             with self.subTest(имя=имя):
                 self.assertIn("math." + имя, промпт)
 
-    def test_все_члены_tre_перечислены(self):
+    def test_все_члены_re_перечислены(self):
         промпт = язык.build()
         for имя in регекс._RE_DISPATCH:
             with self.subTest(имя=имя):
-                self.assertIn("tre." + имя, промпт)
+                self.assertIn("re." + имя, промпт)
 
     def test_перечисленное_действительно_вызывается(self):
         # Двусторонняя гарантия: не только «всё из реестра в промпте», но и «всё из промпта
@@ -123,27 +123,12 @@ class СодержаниеПромптаЯзыка(unittest.TestCase):
     def setUp(self):
         self.промпт = язык.build()
 
-    def test_модули_названы_заметно(self):
-        # То самое место, где промахнулась живая модель.
+    def test_module_import_guidance(self):
         self.assertIn("MODULES", self.промпт)
-        self.assertIn("NO IMPORT", self.промпт)
-
-    def test_врезка_бьёт_по_цепочке_рассуждения(self):
-        # Не «модули доступны», а «естественный вывод НЕВЕРЕН»: ошибка была не от
-        # невнимательности, а от безупречной на вид цепочки «импорта нет → модулей нет».
-        self.assertIn("natural conclusion", self.промпт)
-        self.assertIn("WRONG", self.промпт)
-
-    def test_врезка_стоит_ДО_раздела_чего_нет(self):
-        # В конце длинного текста предупреждение проскальзывает — проверено на хвосте
-        # промпта фасада. Здесь оно стоит сразу за списком модулей.
-        врезка = self.промпт.index("natural conclusion")
-        чего_нет = self.промпт.index("WHAT IS FORBIDDEN HERE")
-        self.assertLess(врезка, чего_нет)
-
-    def test_сказано_что_импорт_не_нужен(self):
-        # Строчка, которая ловит ровно ту цепочку рассуждения, по которой промахнулись.
-        self.assertIn("It is not needed", self.промпт)
+        self.assertIn("Use `math` directly and `import re`", self.промпт)
+        self.assertIn("`tre` remains available", self.промпт)
+        self.assertLess(self.промпт.index("Use `math` directly"),
+                        self.промпт.index("WHAT IS FORBIDDEN HERE"))
 
     def test_синусный_хеш_а_не_hash(self):
         # ⚠ Проверенная замером тонкость: hash() в этом языке сохраняет соседство, и как
@@ -163,7 +148,7 @@ class СодержаниеПромптаЯзыка(unittest.TestCase):
         # Рамка ожиданий — правилом среды, без сравнения с чужими языками («VB6» снято).
         self.assertIn("Functions here are plain procedures", self.промпт)
         self.assertNotIn("VB6", self.промпт)
-        for граница in ("nested def", "Default expressions", "*args", "closures"):
+        for граница in ("nested def", "Default expressions", "def name(a, *rest)", "**kwargs in def", "closures"):
             with self.subTest(граница=граница):
                 self.assertIn(граница, self.промпт)
 
@@ -478,15 +463,14 @@ class ЗаходПервый(unittest.TestCase):
             with self.subTest(конструкция=имя):
                 self.assertIn(в_промпте, self.промпт)
 
-    def test_tre_не_описан_как_просто_re(self):
-        # Преуменьшение того же рода, что было с math: сказали меньше, чем есть.
-        self.assertIn("stronger than `re`", self.промпт)
+    def test_описание_регулярок_использует_re(self):
+        self.assertIn("Use `math` directly and `import re`", self.промпт)
+        self.assertIn("`tre` remains available for existing scripts", self.промпт)
 
-    def test_сказано_что_это_про_безопасность(self):
-        # Атомарные группы — защита от катастрофического бэктрекинга, а у нас растущий тариф
-        # за шаг ВМ: злая регулярка сжигает бюджет, а не просто работает медленно.
-        self.assertIn("SAFETY", self.промпт)
-        self.assertIn("STOPS THE WHOLE RUN", self.промпт)
+    def test_совет_по_регуляркам_не_раскрывает_защиту(self):
+        self.assertIn("prevent excessive backtracking", self.промпт)
+        self.assertNotIn("each further step", self.промпт)
+        self.assertNotIn("STOPS THE WHOLE RUN", self.промпт)
 
     # ── eval / exec / exit ──
 

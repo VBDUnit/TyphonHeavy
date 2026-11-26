@@ -142,6 +142,20 @@ class Отрезок(TyphonCustomType):
             return NOT_MINE
         return self._новый(self._д * n)
 
+    @typhon_operator("@")
+    def __matmul__(self, other):
+        _платить(self, "__matmul__")
+        if type(other) is int:
+            return len(self._д) + 10 * other
+        return NOT_MINE
+
+    @typhon_operator("@", reflected=True)
+    def __rmatmul__(self, other):
+        _платить(self, "__rmatmul__")
+        if type(other) is int:
+            return (other, len(self._д))
+        return NOT_MINE
+
     @typhon_unary("-")
     def __neg__(self):
         _платить(self, "__neg__")

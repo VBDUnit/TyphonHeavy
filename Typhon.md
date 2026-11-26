@@ -115,8 +115,8 @@ enumerate eval exec exit float getattr hash hasattr hex id int isinstance len li
 quit range repr reversed round set sorted str sum tuple type zip`; плюс `bytes.maketrans`,
 `dict.fromkeys`, `float.fromhex`, `str.maketrans`.
 
-**Модули `math` и `tre` — уже на месте, без импорта.** `math` повторяет питоновский модуль;
-`tre` — регулярные выражения ([TyphonRegex](#typhonregex)).
+`math` доступен сразу. Для регулярных выражений используйте `import re` ([TyphonRegex](#typhonregex)).
+Старые скрипты могут обращаться к тому же модулю по имени `tre`.
 
 `eval` и `exec` исполняют код **на этом же языке**, а не на Python.
 
@@ -129,10 +129,9 @@ typhon_heavy.run("x = 40\nx + 2", 1_000_000).value       # 42
 `exit(значение)` (или `quit(значение)`) завершает скрипт с этим значением — в том числе изнутри
 функции.
 
-В литералах списка и кортежа элементы перечисляются явно. При `[first, *xs]` или
-`(*rgb, 1.0)` сообщение указывает на `*`. Например, цвет с альфа-каналом можно
-собрать как `(rgb[0], rgb[1], rgb[2], 1.0)`. Распаковка цели `head, *tail = xs`
-поддерживается.
+Распаковка `*` работает в вызовах, списках, кортежах и множествах. Например, `(*rgb, 1.0)` добавляет альфа-канал.
+При `f(**options)` каждый ключ — имя параметра, повтор даёт `TypeError`. В `{**defaults, **options}` последнее значение
+заменяет прежнее, а ключи подчиняются правилам словаря. В присваивании `head, *tail = xs` остаток собирается в список.
 
 ### Подпрограммы
 
@@ -152,8 +151,8 @@ def описать(ш, в):
 Процедурное программирование, как в языках 80–90-х: подпрограммы — и всё.
 
 - Объявления **только на верхнем уровне**; вложенных функций нет.
-- Есть значения по умолчанию и именованные аргументы. Нет `*args`, `**kwargs`, аннотаций
-  (`a: int`, `-> int`), декораторов, замыканий.
+- Поддерживаются дефолты, именованные аргументы и завершающий `*rest`, который собирает кортеж. Именованные параметры указываются явно.
+- Для двоичного `@` используется объявленная операция фасада. Декораторы и `@=` получают отдельную диагностику.
 - **Функция не является значением**: её нельзя положить в переменную, передать или вернуть —
   только вызвать. `h = g` — ошибка `python_mismatch` с признаком `func-as-value`.
 - `exec("def f(): return 7")` объявляет функцию так же, как `def` в тексте скрипта.
@@ -298,7 +297,7 @@ finally:
 вместо:
 
 ```
-import другого      есть только модули запуска (math, tre, os при файлах, модули фасадов)
+import другого      есть только модули запуска (math, re, tre, os при файлах, модули фасадов)
 lambda, class       функция — не значение; своих типов нет
 except*             ExceptionGroup и групповая обработка отложены
 yield, async, await
@@ -337,7 +336,7 @@ Python: `'tuple' object doesn't support item deletion`, `cannot delete function 
 значение — ошибка `type`: `'int' object does not support the context manager protocol`.
 
 `import` разрешён на уровне модуля и внутри его блоков, в том числе `try`.
-Внутри `def`, включая вызванный из функции `eval/exec`, он запрещён. Модули запуска: `math`, `tre`,
+Внутри `def`, включая вызванный из функции `eval/exec`, он запрещён. Модули запуска: `math`, `re`, `tre`,
 `os` (при `script_files`), модули фасадов, выданных запуску (поле `python_modules`).
 `import math as m` — прозвище; `from math import sqrt` — `sqrt(2)` значит `math.sqrt(2)`, без
 вызова — `func-as-value`. Модуля нет у запуска — перехватываемый `ModuleNotFoundError` с
@@ -353,6 +352,10 @@ here` снята в 0.11.1).
 `flush`, `name`, `mode`, `closed`) и модуль `os`: `listdir`, `mkdir`, `makedirs`, `remove`,
 `rename`, `getcwd`, `os.path.exists/isfile/isdir/getsize/join/basename/dirname/splitext`.
 Без флага — `open` заблокирован, имени `os` нет.
+
+У текстового `open()` параметр `newline` принимает `None`, `""`, `"\n"`, `"\r"` и `"\r\n"`.
+Пропущенный параметр и `None` нормализуют чтение и используют разделитель ОС процесса при записи.
+`""` распознаёт все три окончания и сохраняет исходные символы, а явная строка задаёт разделитель. В двоичном режиме допустим `None`.
 
 Все операции идут через файловую систему запуска и тот же слой правил, что у фасадов
 ([Файловое ядро](#файловое-ядро)); относительные пути — от `fs_base`. Ошибки — вид `file`,
@@ -412,7 +415,7 @@ here` снята в 0.11.1).
 ## TyphonRegex
 
 Собственный движок регулярных выражений, написанный с нуля: разбор → дерево → компиляция в
-байткод → виртуальная машина с возвратами. Доступен и **внутри языка** (модуль `tre`), и
+байткод → виртуальная машина с возвратами. Доступен и **внутри языка** (`import re`, совместимое имя `tre`), и
 **хосту** (`typhon_heavy.tre`), с одинаковым поведением. Синтаксис и результаты совпадают с
 питоновским `re` везде, где `re` вообще умеет.
 
@@ -451,12 +454,12 @@ lookbehind              только фиксированной ширины
 ### Внутри языка
 
 ```
-tre.compile  tre.escape  tre.findall  tre.finditer  tre.fullmatch
-tre.match    tre.search  tre.split    tre.sub       tre.subn
-флаги        tre.I / IGNORECASE, M / MULTILINE, S / DOTALL, X / VERBOSE, A / ASCII
+re.compile  re.escape  re.findall  re.finditer  re.fullmatch
+re.match    re.search  re.split    re.sub       re.subn
+флаги        re.I / IGNORECASE, M / MULTILINE, S / DOTALL, X / VERBOSE, A / ASCII
 ```
 
-`Pattern` (результат `tre.compile`): методы `search match fullmatch findall finditer split
+`Pattern` (результат `re.compile`): методы `search match fullmatch findall finditer split
 sub subn`. Атрибута `.pattern` нет.
 
 `Match`: методы `group groups groupdict span start end expand`; поля `string pos endpos
@@ -1853,7 +1856,7 @@ typhon_heavy/
     DANGER_index.py       хеш-индекс поиска для словаря и множества
     DANGER_lazy.py        range, enumerate, zip, reversed
     DANGER_types.py       типы как значения
-    DANGER_math.py        модуль math      DANGER_regex.py   модуль tre внутри языка
+    DANGER_math.py        модуль math      DANGER_regex.py   модуль re и совместимое имя tre
     DANGER_files.py       файлы скрипта: open, файловый объект, os, os.path
     DANGER_imports.py     import: модули запуска, прозвища, модули фасадов
     DANGER_render.py      вывод в текст и форматирование

@@ -9,7 +9,7 @@
   * прозвища функций: `sqrt(2)` после `from math import sqrt` — то же, что `math.sqrt(2)`;
     без вызова — отказ `func-as-value`; переприсваивание делает имя переменной;
   * только верхний уровень (`import-nested`); `*` — `import-star` с перечнем;
-  * чего нет: текст, признак, перечень, подсказки (`re` → `tre`);
+  * чего нет: текст, признак, перечень и подсказки;
   * фасад, не выданный прогону, НЕОТЛИЧИМ от несуществующего модуля;
   * строка «import не нужен» — одна на прогон, не оплачивается скриптом;
   * `exec` с импортом: на верхнем уровне текста, имена — по правилам `exec`;
@@ -104,9 +104,8 @@ class Встроенные(unittest.TestCase):
                 self.assertEqual((r.error.kind, r.error.mismatch),
                                  ((ErrorKind.PYTHON_MISMATCH, "import") if имя == "."
                                   else (ErrorKind.NAME, None)))
-                self.assertIn("module '%s' is not available here; available: math, tre"
+                self.assertIn("module '%s' is not available here; available: math, re, tre"
                               % имя, r.error.message)
-        self.assertIn("Use `tre`", прогон("import re").error.message)
         self.assertIn("randomness", прогон("import random").error.message)
         self.assertIn("cannot import name 'nothing' from 'math'",
                       прогон("from math import nothing").error.message)
@@ -170,7 +169,7 @@ class МодулиФасадов(unittest.TestCase):
         # Точка входа, объект которой хозяин не создал, — тоже «нет».
         r = с_фасадом("from PIL import Image",
                       values=[typhon_heavy.create("МодульныйDocx", as_="docx")])
-        self.assertIn("module 'PIL' is not available here; available: docx, math, tre",
+        self.assertIn("module 'PIL' is not available here; available: docx, math, re, tre",
                       r.error.message)
 
     def test_цена_не_зависит_от_чужих_фасадов_в_процессе(self):
@@ -230,7 +229,7 @@ class ПолеФасада(unittest.TestCase):
 
     def test_отказы(self):
         for модули in ([("x", "Pm")], {"": "Pm"}, {"a-b": "Pm"}, {"class": "Pm"},
-                       {"_x": "Pm"}, {"math": "Pm"}, {"os.path": "Pm"}, {"tre": ["Pm"]},
+                       {"_x": "Pm"}, {"math": "Pm"}, {"re": "Pm"}, {"os.path": "Pm"}, {"tre": ["Pm"]},
                        {"x": "Нет"}, {"x": []}, {"x": ["Pm", "Pm"]}, {"x": 5}):
             with self.subTest(модули=модули):
                 with self.assertRaises(FacadeError):

@@ -228,7 +228,7 @@ OMIT = {
     # прогона нет (без файлов скрипта и `os` нет). `import math` убран: он законен.
     "import": ["import os", "import sys", "import random", "from os import path", "import a, b",
                "import os.path", "x = 1\nimport sys", "from sys import argv", "import json\njson",
-               "import re as r"],
+               "import time as t"],
     "lambda": ["f = lambda x: x", "(lambda: 1)()", "lambda a, b: a + b", "g = lambda: None",
                "(lambda x: x * 2)(5)", "h = lambda x, y, z: x", "sorted([1], key=lambda x: x)",
                "lambda: True", "k = lambda a: a + 1", "(lambda *a: a)(1, 2)"],

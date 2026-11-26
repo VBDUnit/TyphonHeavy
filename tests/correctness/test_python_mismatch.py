@@ -162,7 +162,7 @@ class ПризнакиРасхождения(unittest.TestCase):
         ("@dec\ndef f():\n    1", "decorator"),
         ("x: int = 1", "annotation"),
         ("def f():\n    def g():\n        1\n    1", "nested-def"),
-        ("def f(*a):\n    1", "star-args"),
+        ("def f(**a):\n    1", "star-args"),
         ("while 1:\n    break\nelse:\n    1", "loop-else"),
         # ⚠ `genexpr` убран: с 0.11.1 генераторное выражение есть (вычисляется как список).
         ("abs", "func-as-value"),
@@ -351,7 +351,7 @@ class ЛожныеСрабатывания(unittest.TestCase):
 
     def test_полные_формы_ПОМЕЧАЮТСЯ(self):
         # Обратная сторона: форма верна, конструкции нет — расхождение.
-        self.assertEqual(признак("def f(*a):\n    1"), "star-args")
+        self.assertEqual(признак("def f(**a):\n    1"), "star-args")
         self.assertEqual(признак("x: int = 1"), "annotation")
 
     def test_конструкции_КОТОРЫХ_НЕТ_ВООБЩЕ_помечаются_обрубленными(self):

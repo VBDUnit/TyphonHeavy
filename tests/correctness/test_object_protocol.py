@@ -79,6 +79,19 @@ class Семантика(unittest.TestCase):
         self.assertEqual(значение("a = seg.make([1])\na += seg.make([2])\na[0] += 10\nrepr(a)"),
                          "<Segment [11, 2]>")
 
+    def test_matrix_operator_uses_facade_protocol(self):
+        self.assertEqual(значение("a = seg.make([1, 2])\n[a @ 2 * 3, 3 @ a, a @ 2 @ a]"),
+                         [66, (3, 2), (22, 2)])
+
+    def test_facade_binding_checks_unpacked_arguments_before_call(self):
+        result = прогон('a = seg.make([1])\n'
+                        'try: a.set_tag("key", **{"имя": "other", "значение": 7})\n'
+                        'except TypeError as error: print(error)\n'
+                        '[a.tag("key"), a.tag("other")]')
+        self.assertTrue(result.ok, result.error)
+        self.assertEqual(result.value, [None, None])
+        self.assertIn("multiple values", "".join(result.output))
+
     def test_сравнения(self):
         self.assertEqual(значение("a = seg.make([1]); b = seg.make([1]); c = seg.make([1, 2])\n"
                                   "[a == b, a != b, a == a, a < c, c > a, a == 1, a != 1, "
@@ -224,8 +237,11 @@ class Регистрация(unittest.TestCase):
 
     def test_исключение_не_на_дандере_протокола_отказ(self):
         self.отказ(_класс({"helper": kit.typhon_exclude(_ф("helper"))}), "исключать нечего")
-        self.отказ(_класс({"__matmul__": kit.typhon_exclude(_ф("__matmul__"))}),
+        self.отказ(_класс({"__imatmul__": kit.typhon_exclude(_ф("__imatmul__"))}),
                    "исключать нечего")
+
+    def test_unmarked_matmul_requires_facade_author_decision(self):
+        self.отказ(_класс({"__matmul__": _ф("__matmul__")}), "без пометки")
 
     def test_одна_пометка_на_двух_методах_отказ(self):
         self.отказ(_класс({"a": kit.typhon_len(_ф("a")), "b": kit.typhon_len(_ф("b"))}),
@@ -272,7 +288,7 @@ class Регистрация(unittest.TestCase):
         with self.assertRaises(kit.FacadeError):
             kit.typhon_len(staticmethod(lambda: 1))
         with self.assertRaises(kit.FacadeError):
-            kit.typhon_operator("@")
+            kit.typhon_operator("?")
         with self.assertRaises(kit.FacadeError):
             kit.typhon_compare("<>")
 
@@ -403,14 +419,14 @@ class Учёт(unittest.TestCase):
         # меняете цену — меняете и это число, осознанно.
         #
         # `len(s)` против явного `s.tag("a")` — оба метода фасада платят 1. Явный дороже на
-        # поиск члена, аргумент и строку; неявный — на свой пол 140. Разница — ровно 131
-        # (0.11.1: явный вызов платит ещё единицу за сверку имён аргументов — было 132).
+        # поиск члена, аргумент, строку и сверку сигнатуры; неявный — на свой пол 140.
+        # Подготовка и проверка аргумента метода теперь оплачены до сборки и связывания.
         def цена(код):
             r = прогон("s = seg.make([1])\n" + код)
             self.assertTrue(r.ok, r.error and r.error.message)
             return ЗАПАС - r.serotonin_remaining
         база = цена("1")
-        self.assertEqual((цена("len(s)") - база) - (цена("s.tag('a')") - база), 131)
+        self.assertEqual((цена("len(s)") - база) - (цена("s.tag('a')") - база), 130)
 
     def test_неявные_множественные_платят_за_каждый(self):
         def цена(n):
@@ -427,6 +443,12 @@ class Учёт(unittest.TestCase):
 
 
 class Границы(unittest.TestCase):
+
+    def test_лишние_аргументы_не_закрывают_объект(self):
+        self.assertEqual(значение('s = seg.make([1])\n'
+                                  'try: s.close(**{"extra": 1})\n'
+                                  'except TypeError: size = len(s)\n'
+                                  's.close(*[], **{})\ns.close()\nsize'), 1)
 
     def test_освобождённый_stale_на_каждом_пути(self):
         for код in ("s[0]", "s[0] = 1", "del s[0]", "len(s)", "list(s)", "1 in s", "s + 1",

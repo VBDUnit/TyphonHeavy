@@ -55,7 +55,7 @@ class ОписаниеЯзыка(unittest.TestCase):
     def test_импорт_описан_правдиво(self):
         текст = typhon_heavy.get_language_prompt()
         self.assertNotIn("There is no `import`", текст)
-        self.assertIn("other modules are not available", текст)
+        self.assertIn("Imports bind only the modules available", текст)
 
     def test_неверные_параметры(self):
         for плохое in (5, "x", {"script_files": 1}):
