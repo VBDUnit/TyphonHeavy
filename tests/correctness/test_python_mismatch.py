@@ -269,7 +269,8 @@ class ПустоеЗначениеИЛитералы(unittest.TestCase):
         # Он существовал и работал, но в список не попадал: `ВИДЫ` был написан руками «рядом
         # с классом», а читал его только сборщик имён. Теперь список ЧИТАЕТСЯ ИЗ ДИСПЕТЧЕРА
         # `LazySeq.stream` — единственного места, мимо которого вид пройти не может.
-        self.assertEqual(len(имена), 21, "имён должно быть 21: %s" % sorted(имена))
+        self.assertEqual(len(имена), 22, sorted(имена))
+        self.assertIn("walk", имена)
         self.assertIn("type", имена)
         self.assertIn("finditer", имена)
         for имя in ("none", "decimal", "range", "enumerate", "zip", "reversed",

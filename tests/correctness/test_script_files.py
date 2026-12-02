@@ -211,12 +211,61 @@ class Язык(_База):
     def test_нет_seek_и_print_file(self):
         for код, признак in (("open('data.csv').seek(0)", "file-op"),
                              ("print(1, file=open('p.txt', 'w'))", "print-file"),
-                             ("os.walk('.')", "file-op"),
-                             ("os.path.abspath('.')", "file-op")):
+                             ("os.system('true')", "file-op"),
+                             ("os.path.expanduser('~')", "file-op")):
             with self.subTest(код=код):
                 r = self.мир.прогон(код)
                 self.assertEqual((r.error.kind, r.error.mismatch),
                                  ("python_mismatch", признак), r.error.message)
+
+    def test_run_directory_and_open_handle(self):
+        value = self.ок("""with open("log.txt", "w") as stream:
+    os.chdir("ro")
+    stream.write("root")
+result = [os.getcwd(), os.path.abspath("r.txt"), open("r.txt").read()]
+try:
+    os.chdir("r.txt")
+except NotADirectoryError:
+    pass
+result + [os.getcwd(), os.path.normpath("x/../y"), os.path.isabs(os.getcwd())]""")
+        ro = self.мир.w.replace("\\", "/") + "/ro"
+        self.assertEqual(value, [ro, ro + "/r.txt", "read only", ro, "y", True])
+        self.assertEqual(self.ок("open('log.txt').read()"), "root")
+
+    def test_walk_prunes_and_keeps_starting_directory(self):
+        self.assertEqual(self.ок("""os.mkdir("skip")
+rows = []
+for place, dirs, names in os.walk("."):
+    rows.append((place, sorted(names)))
+    if place == ".":
+        dirs.remove("skip")
+        dirs.append("secret")
+        os.chdir("ro")
+rows"""), [(".", ["bin.dat", "data.csv"]), (os.path.join(".", "ro"), ["r.txt"])])
+        self.assertIn("topdown", self.ошибка("list(os.walk('.', followlinks=True))", ErrorKind.VALUE))
+
+    def test_walk_break_and_budget(self):
+        for i in range(60):
+            os.mkdir(os.path.join(self.мир.w, "dir" + str(i)))
+        short = self.мир.прогон("for root, dirs, names in os.walk('.'):\n    break\n1")
+        self.assertTrue(short.ok)
+        result = self.мир.прогон("list(os.walk('.'))", запас=ЗАПАС - short.serotonin_remaining + 20)
+        self.assertEqual(result.error.kind, ErrorKind.BURNOUT)
+
+    def test_enter_write_only_directory(self):
+        path = os.path.join(self.мир.w, "out")
+        os.mkdir(path)
+        self.мир.правила.append([path, "wo"])
+        self.assertEqual(self.ок("""os.chdir("out")
+with open("new.txt", "w") as f:
+    f.write("saved")
+try:
+    os.listdir(".")
+except PermissionError:
+    blocked = True
+blocked"""), True)
+        with open(os.path.join(path, "new.txt")) as stream:
+            self.assertEqual(stream.read(), "saved")
 
     def test_функция_не_значение(self):
         for код, полное in (("x = open", "`open`"), ("x = os.listdir", "`os.listdir`"),
