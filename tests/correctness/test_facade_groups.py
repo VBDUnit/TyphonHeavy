@@ -229,6 +229,8 @@ class МеткиГрупп(unittest.TestCase):
         # Анонс остался, но vector в нём больше не предлагается.
         хвост = промпт[промпт.index("MORE, ON REQUEST"):] if "MORE, ON REQUEST" in промпт else ""
         self.assertNotIn("Vector rendering", хвост)
+        self.assertEqual(промпт.count("Vector rendering: SVG, WMF and EMF"), 1)
+        self.assertIn("Text layout and measurement", хвост)
 
 
 class СборкаПоЧастям(unittest.TestCase):
@@ -298,6 +300,7 @@ class СборкаПоЧастям(unittest.TestCase):
     def test_группа_целиком_по_запросу(self):
         р = self.большой_реестр()
         текст = р.get_group_prompt("vector")
+        self.assertTrue(текст.startswith("Vector rendering: SVG, WMF and EMF"))
         self.assertIn("vec0", текст)
         self.assertIn("Do operation number 0", текст)
         self.assertNotIn("ani0", текст)
@@ -396,6 +399,10 @@ class ОдноимённыеГруппыИзРазныхФасадов(unittest.
         матан = р.get_group_prompt("vector из math3d")
         self.assertIn("dot", матан)
         self.assertNotIn("render", матан)
+        self.assertTrue(матан.startswith("Vector math"))
+        self.assertTrue(картинки.startswith("SVG, WMF"))
+        обзор = р.get_facades_prompt(groups=["vector из microimg"])
+        self.assertIn("vector из math3d", обзор.split("## MORE, ON REQUEST")[1])
 
     def test_без_коллизии_адрес_короткий(self):
         Т = тип(члены=(("a", "vector::First vector operation."),
@@ -585,6 +592,15 @@ class ПустыеТипыНеЗанимаютМесто(unittest.TestCase):
         промпт = self.реестр().get_facades_prompt()
         self.assertNotIn("## Групповой", промпт)
         self.assertNotIn("all members are in groups", промпт)
+
+    def test_explicit_grouped_type_has_its_description_and_section(self):
+        registry = self.реестр()
+        for selector in ("Групповой", "lib/Групповой", ["lib", "Групповой"]):
+            with self.subTest(selector=selector):
+                prompt = registry.get_facades_prompt(only=selector)
+                self.assertIn("## Групповой\nA type built for testing groups.", prompt)
+                self.assertIn("Vector rendering: SVG, WMF and EMF", prompt)
+                self.assertNotIn("render()", prompt)
 
     def test_тип_с_показанными_членами_печатается(self):
         промпт = self.реестр().get_facades_prompt()
