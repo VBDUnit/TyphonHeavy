@@ -79,7 +79,7 @@ operators       + - * / // % **, comparisons, and / or / not, in / not in
                 bitwise:  & | ^ ~ << >>
                 chained comparisons:  0 < x < 10
                 walrus:  if (n := len(xs)) > 3:
-                slicing:  s[1:5], s[::-1], s[::2]
+                slices: s[::-1], a[1:3] = items, a[::2] = matching_items
 comprehensions  [f(x) for x in xs if cond], and the dict/set forms, nested
                 generator expressions too -- sum(x * x for x in xs) -- computed at once,
                 like a list

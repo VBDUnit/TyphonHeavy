@@ -94,6 +94,14 @@ obj()[key()] *= rhs()
     def test_dictionary_update_iterates_a_declared_facade_pair(self):
         self.assertEqual(значение("d = {}\nd |= [seg.make([2, 5])]\nd[2]"), 5)
 
+    def test_nested_protocol_key_pays_before_unwrapping(self):
+        key = slice(None)
+        for _ in range(25):
+            key = (key,)
+        with self.assertRaises(TyphonError) as stop:
+            protocol._для_фасада(typhon_heavy.serotonin.Serotonin(65), None, None, key, None)
+        self.assertEqual(stop.exception.kind, ErrorKind.BURNOUT)
+
     def test_matrix_operator_uses_facade_protocol(self):
         self.assertEqual(значение("a = seg.make([1, 2])\n[a @ 2 * 3, 3 @ a, a @ 2 @ a]"),
                          [66, (3, 2), (22, 2)])
@@ -152,7 +160,7 @@ obj()[key()] *= rhs()
                          [True, "<Немой>", True, False])
 
     def test_срез_у_значений_языка_как_было(self):
-        for код, текст in [("a = [1]\na[0:1] = [2]", "slice assignment is restricted"),
+        for код, текст in [("a = (1,)\na[0:1] = [2]", "does not support item assignment"),
                            ("[1, 2][0:1, 1]", "list indices must be integers or slices, not tuple"),
                            ("{1: 2}[0:1, 1]", "unhashable type: 'slice'")]:
             with self.subTest(код=код):

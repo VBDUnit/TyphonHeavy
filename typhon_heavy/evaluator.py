@@ -615,12 +615,12 @@ class Evaluator:
         if isinstance(target, ast.Subscript):
             container = self.eval_node(target.value)
             if isinstance(target.index, ast.Slice):
-                if type(container) is not ops._ХЭНДЛ:
-                    raise TyphonError(ErrorKind.TYPE,
-                                      "augmented slice assignment is restricted", target.pos)
-                key = ops._срез_для_объекта(*self._границы_среза(target.index))
-            else:
-                key = self._ключ_индекса(container, target.index)   # индекс — один раз
+                bounds = self._границы_среза(target.index)
+                cur = ops.get_slice(self.serotonin, container, *bounds)
+                updated = self._augmented_value(stmt, cur)
+                ops.set_slice(self.serotonin, container, *bounds, updated)
+                return None
+            key = self._ключ_индекса(container, target.index)
             cur = ops.get_item(self.serotonin, container, key)
             ops.set_item(self.serotonin, container, key, self._augmented_value(stmt, cur))
             return None
@@ -672,13 +672,9 @@ class Evaluator:
         if isinstance(target, ast.Subscript):
             container = self.eval_node(target.value)
             if isinstance(target.index, ast.Slice):
-                # Объект пакета с `@typhon_setitem` получает срез (0.10.0); у списков — как было.
-                if type(container) is not ops._ХЭНДЛ:
-                    raise TyphonError(ErrorKind.TYPE, "slice assignment is restricted",
-                                      target.pos)
-                key = ops._срез_для_объекта(*self._границы_среза(target.index))
-            else:
-                key = self._ключ_индекса(container, target.index)
+                ops.set_slice(self.serotonin, container, *self._границы_среза(target.index), value)
+                return
+            key = self._ключ_индекса(container, target.index)
             ops.set_item(self.serotonin, container, key, value)
             return
         if isinstance(target, ast.Attribute):
@@ -1113,10 +1109,7 @@ class Evaluator:
             контейнер = self.eval_node(цель.value)               # сначала контейнер, как в Python
             индекс = цель.index
             if isinstance(индекс, ast.Slice):
-                начало = None if индекс.lower is None else self.eval_node(индекс.lower)
-                конец = None if индекс.upper is None else self.eval_node(индекс.upper)
-                шаг = None if индекс.step is None else self.eval_node(индекс.step)
-                ops.del_slice(self.serotonin, контейнер, начало, конец, шаг)
+                ops.del_slice(self.serotonin, контейнер, *self._границы_среза(индекс))
                 return
             ops.del_item(self.serotonin, контейнер, self._ключ_индекса(контейнер, индекс))
             return
@@ -1448,6 +1441,7 @@ class Evaluator:
         return ops.get_item(self.serotonin, container, key)
 
     def _границы_среза(self, index):
+        self.serotonin.stress(1)
         start = self.eval_node(index.lower) if index.lower is not None else None
         stop = self.eval_node(index.upper) if index.upper is not None else None
         step = self.eval_node(index.step) if index.step is not None else None
@@ -1459,17 +1453,20 @@ class Evaluator:
         ⚠ 0.10.0: кортеж со срезами (`img[0:10, 5:20]`) законен только у объекта пакета — он
         получает кортеж питоновских `slice`. У значений языка — тексты Python: список не
         индексируется кортежем, словарю срез не ключ."""
-        if not (isinstance(index, ast.Tuple)
-                and any(isinstance(э, ast.Slice) for э in index.elts)):
+        if not isinstance(index, ast.Tuple):
+            return self.eval_node(index)
+        self.serotonin.stress(len(index.elts))
+        if not any(isinstance(э, ast.Slice) for э in index.elts):
             return self.eval_node(index)
         части = []
         for э in index.elts:
+            self.serotonin.stress(1)
             if isinstance(э, ast.Slice):
                 части.append(ops._срез_для_объекта(*self._границы_среза(э)))
             else:
                 части.append(self.eval_node(э))
         if type(container) is ops._ХЭНДЛ:
-            self.serotonin.stress(1)
+            self.serotonin.stress(len(части))
             return tuple(части)
         if isinstance(container, (list, tuple, str, bytes)):
             raise TyphonError(ErrorKind.TYPE, "%s indices must be integers or slices, not "
