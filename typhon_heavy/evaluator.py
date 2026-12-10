@@ -29,7 +29,7 @@ from .values import DANGER_registry as _registry
 from . import milieu as _milieu
 from .values import DANGER_factory as _factory
 from .errors import TyphonError, ErrorKind
-from .config import depth_cost
+from .config import ITERATION_BITS, depth_cost
 from . import builtins
 from .values import DANGER_exceptions as exceptions
 
@@ -378,9 +378,9 @@ class Evaluator:
 
     # ───────── выполнение инструкций (5.4) ─────────
 
-    def _exec(self, stmt):
+    def _exec(self, stmt, iteration=0):
         # стресс и глубина — как у выражений (одна общая «крутилка»). Тело цикла каждый проход
-        # выполняется на одной и той же глубине, поэтому цикл линеен, не экспонента.
+        # выполняется на одной и той же глубине, повторные проходы оплачиваются отдельно от глубины.
         self.serotonin.check_running()
         self.depth += 1
         try:
@@ -388,7 +388,7 @@ class Evaluator:
             # Гейт по величине не нужен: `self.depth` — счётчик рекурсии САМОГО
             # интерпретатора, задан кодом, а не входом; длинным числом стать не может
             # (раньше кончатся и стек, и серотонин).
-            self.serotonin.stress(1)                            # пол: плата за сам шаг
+            self.serotonin.stress_magnitude(iteration, ITERATION_BITS)  # floor for a single visit
             # ⚠ ВЫГОРАНИЕ ЗДЕСЬ называет ГЛУБИНУ, а не только «серотонин исчерпан».
             #
             # Испытатель: «ошибка указывает на ОБЪЁМ РАБОТЫ, тогда как причина — ГЛУБИНА.
@@ -457,9 +457,9 @@ class Evaluator:
         finally:
             self.depth -= 1
 
-    def _exec_block(self, body):
+    def _exec_block(self, body, iteration=0):
         for stmt in body:
-            self._exec(stmt)
+            self._exec(stmt, iteration)
 
     def _exec_expr(self, stmt):
         return self.eval_node(stmt.value)
@@ -569,9 +569,11 @@ class Evaluator:
         return None
 
     def _exec_while(self, stmt):
+        iteration = 0
         while ops.truthiness(self.serotonin, self.eval_node(stmt.test), self.registry):
+            iteration += 1
             try:
-                self._exec_block(stmt.body)
+                self._exec_block(stmt.body, iteration)
             except _Break:
                 break
             except _Continue:
@@ -582,10 +584,10 @@ class Evaluator:
 
     def _exec_for(self, stmt):
         items = ops.iter_stream(self.serotonin, self.eval_node(stmt.iter))  # поток: жадные — снимок, ленивые — поэлементно
-        for item in items:
+        for iteration, item in enumerate(items, 1):
             self._assign_to(stmt.target, item)    # цель — имя или кортеж (распаковка)
             try:
-                self._exec_block(stmt.body)
+                self._exec_block(stmt.body, iteration)
             except _Break:
                 break
             except _Continue:
@@ -826,7 +828,7 @@ class Evaluator:
         value = self.eval_node(node.value)
         spec = node.format_spec
         if isinstance(spec, ast.FString):              # вложенный указатель {x:{width}} — мини-шаблон
-            spec = self._fstring(spec)                 # вычисляем его поля и собираем строку указателя
+            spec = self.eval_node(spec)                 # вычисляем его поля и собираем строку указателя
         elif spec is None:
             spec = ""
         return render.render_field(self.serotonin, value, node.conversion, spec)

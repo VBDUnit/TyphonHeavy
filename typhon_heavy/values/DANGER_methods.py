@@ -472,7 +472,11 @@ def _merge_sort(serotonin, items, *, reverse=False):
             while j < n and ops._compare(serotonin, src[j], src[j - 1], 0) < 0:
                 j += 1
             serotonin.stress(j - i)
-            src[i:j] = src[i:j][::-1]                # строго убывающая — развернуть
+            left, right = i, j - 1
+            while left < right:
+                src[left], src[right] = src[right], src[left]
+                left += 1
+                right -= 1
         else:
             if j < n:
                 j += 1
