@@ -79,6 +79,21 @@ class Семантика(unittest.TestCase):
         self.assertEqual(значение("a = seg.make([1])\na += seg.make([2])\na[0] += 10\nrepr(a)"),
                          "<Segment [11, 2]>")
 
+    def test_augmented_index_uses_original_value_and_receiver(self):
+        self.assertEqual(значение("""a = seg.make([2])
+events = []
+def obj(): events.append('obj'); return a
+def key(): events.append('key'); return 0
+def rhs():
+    events.append('rhs')
+    a[0] = 100
+    return 4
+obj()[key()] *= rhs()
+[a[0], events]"""), [8, ['obj', 'key', 'rhs']])
+
+    def test_dictionary_update_iterates_a_declared_facade_pair(self):
+        self.assertEqual(значение("d = {}\nd |= [seg.make([2, 5])]\nd[2]"), 5)
+
     def test_matrix_operator_uses_facade_protocol(self):
         self.assertEqual(значение("a = seg.make([1, 2])\n[a @ 2 * 3, 3 @ a, a @ 2 @ a]"),
                          [66, (3, 2), (22, 2)])

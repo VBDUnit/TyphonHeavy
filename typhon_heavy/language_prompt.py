@@ -152,12 +152,10 @@ Function declarations still belong at the top level, outside blocks.
 
 ### Argument and collection unpacking
 
-Use `f(*items, **options)` to supply positional and named arguments. Named argument
-keys are strings and each name may occur once. Use `[*items]`, `(*items,)`,
-`{*items}` and `{**options}` to build collections. A later dictionary entry replaces
-an earlier value for the same key.
-
-Use `a @ b` when the declared package documents that operation for those types.
+Call `f(*items, **options)` with unique string keyword names. Unpack into
+`[*items]`, `(*items,)`, `{*items}` or `{**options}`. Later values win on equal keys.
+`defaults | overrides` merges two dicts. `d |= changes` updates in place from a dict or pairs.
+Use `a @ b` for types whose package declares it.
 
 ### Subroutines: `def` works, with rules
 

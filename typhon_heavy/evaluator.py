@@ -603,8 +603,6 @@ class Evaluator:
         return None
 
     def _exec_augassign(self, stmt):
-        base = stmt.op[:-1]                        # "+=" → "+"
-        value = self.eval_node(stmt.value)
         target = stmt.target
         if isinstance(target, ast.Name):           # цель вычисляется ОДИН раз
             cur = self._name(target)
@@ -612,7 +610,7 @@ class Evaluator:
             # Было `self.names[...] = ...`: `x += 1` внутри функции писал во ВНЕШНЮЮ
             # переменную, а локальная оставалась прежней — `def f(): x = 1; x += 1; return x`
             # возвращала 1 и портила глобальный `x`.
-            self._assign_to(target, self._augment(base, cur, value))
+            self._assign_to(target, self._augmented_value(stmt, cur))
             return None
         if isinstance(target, ast.Subscript):
             container = self.eval_node(target.value)
@@ -624,20 +622,27 @@ class Evaluator:
             else:
                 key = self._ключ_индекса(container, target.index)   # индекс — один раз
             cur = ops.get_item(self.serotonin, container, key)
-            ops.set_item(self.serotonin, container, key, self._augment(base, cur, value))
+            ops.set_item(self.serotonin, container, key, self._augmented_value(stmt, cur))
             return None
         if isinstance(target, ast.Attribute):
             obj = self.eval_node(target.value)                  # объект вычисляется ОДИН раз
             getter = ops.resolve_member_read(self.serotonin, obj, target.attr,
                                                 self.registry, self.type_registry)   # нужен и читаемый,
             cur = getter(self.serotonin)
+            updated = self._augmented_value(stmt, cur)
             setter = ops.resolve_member_write(self.serotonin, obj, target.attr,
                                                  self.registry, self.type_registry)  # и записываемый
-            setter(self.serotonin, self._augment(base, cur, value))
+            setter(self.serotonin, updated)
             return None
         raise TyphonError(ErrorKind.SYNTAX, "illegal target for augmented assignment", target.pos)
 
-    def _augment(self, base, cur, value):
+    def _augmented_value(self, stmt, cur):
+        # The target has already been resolved and read. Evaluate the RHS exactly once.
+        self.serotonin.stress(1)
+        value = self.eval_node(stmt.value)
+        base = stmt.op[:-1]
+        if base == "|":
+            return ops.in_place_or(self.serotonin, cur, value)
         # выбор по СТРОКЕ оператора, не по типу значения; список-vs-нет решается внутри ops
         if type(cur) is ops._ХЭНДЛ or type(value) is ops._ХЭНДЛ:
             # Объект пакета: `a += b` — это `a = a + b` через протокол (0.10.0), как у чисел.
