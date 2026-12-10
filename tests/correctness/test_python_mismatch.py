@@ -163,7 +163,6 @@ class ПризнакиРасхождения(unittest.TestCase):
         ("x: int = 1", "annotation"),
         ("def f():\n    def g():\n        1\n    1", "nested-def"),
         ("def f(**a):\n    1", "star-args"),
-        ("while 1:\n    break\nelse:\n    1", "loop-else"),
         # ⚠ `genexpr` убран: с 0.11.1 генераторное выражение есть (вычисляется как список).
         ("abs", "func-as-value"),
         # ⚠ `type-as-value` ИСЧЕЗ: имена типов стали законными значениями. Обратная ошибка —

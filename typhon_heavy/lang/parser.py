@@ -228,6 +228,7 @@ class _Parser:
         self.toks = tokens
         self.i = 0
         self.depth = 0
+        self.loop_depth = 0
         # Уровень вложенности объявлений: `def` разрешён только когда он ноль.
         self._уровень_функции = 0
         # `del` разрешён флагом запуска (ставит `parse`); по умолчанию — прежний отказ.
@@ -421,15 +422,7 @@ class _Parser:
         if self._at_name("with"):
             out.append(self._parse_with()); return
         if self._at_name("elif") or self._at_name("else"):
-            # Если непосредственно перед этим разобран цикл — это `for...else` / `while...else`,
-            # а не потерянный `elif`. Прежнее сообщение уводило в сторону: говорило про `if`,
-            # которого пишущий не писал.
-            if out and isinstance(out[-1], (ast.While, ast.For)) and self._at_name("else"):
-                self._error(_отказ(
-                    "The `else` branch of a loop is blocked here. It runs when the loop ends "
-                    "without `break` — write the same thing with a flag variable set before "
-                    "the loop and cleared inside it."), mismatch="loop-else")
-            self._error("'%s' without a matching 'if'" % self._cur().value)
+            self._error("unmatched '%s'" % self._cur().value)
         out.append(self._parse_simple_stmt())
         while self._at_op(";"):
             self._advance()
@@ -475,10 +468,12 @@ class _Parser:
         # именем, и отказ даёт словарь отсутствующих конструкций — побайтно как в 0.9.x.
         if self._allow_del and self._at_name("del"):
             return self._parse_del()
-        if self._at_name("break"):
-            p = self._advance().position; return self._new(ast.Break, pos=p)
-        if self._at_name("continue"):
-            p = self._advance().position; return self._new(ast.Continue, pos=p)
+        if self._at_name("break") or self._at_name("continue"):
+            keyword = self._cur().value
+            if self.loop_depth == 0:
+                self._error("'%s' outside loop" % keyword)
+            pos = self._advance().position
+            return self._new(ast.Break if keyword == "break" else ast.Continue, pos=pos)
         if self._at_name("pass"):
             p = self._advance().position; return self._new(ast.Pass, pos=p)
         # ⚠ `import`/`from` — инструкция, только когда за словом идёт имя (`import math`,
@@ -743,10 +738,7 @@ class _Parser:
             et = self.parse_expr(); self._expect_op(":")
             eb = self._parse_suite()
             clauses.append((et, eb, ep))
-        orelse = []
-        if self._at_name("else"):
-            self._advance(); self._expect_op(":")
-            orelse = self._parse_suite()
+        orelse = self._parse_optional_else()
         node = None
         for test, body, cp in reversed(clauses):
             node = self._new(ast.If, test, body, orelse, pos=cp)
@@ -844,11 +836,26 @@ class _Parser:
                         mismatch="star-args")
         return name
 
+    def _parse_optional_else(self):
+        if not self._at_name("else"):
+            return []
+        self._advance()
+        self._expect_op(":")
+        return self._parse_suite()
+
+    def _parse_loop_suites(self):
+        self.loop_depth += 1
+        try:
+            body = self._parse_suite()
+        finally:
+            self.loop_depth -= 1
+        return body, self._parse_optional_else()
+
     def _parse_while(self):
         p = self._advance().position                      # 'while'
         test = self.parse_expr(); self._expect_op(":")
-        body = self._parse_suite()
-        return self._new(ast.While, test, body, pos=p)
+        body, orelse = self._parse_loop_suites()
+        return self._new(ast.While, test, body, orelse, pos=p)
 
     def _parse_for(self):
         p = self._advance().position                      # 'for'
@@ -856,8 +863,8 @@ class _Parser:
         self._check_target(target)
         self._expect_name("in")
         it = self.parse_expr(); self._expect_op(":")
-        body = self._parse_suite()
-        return self._new(ast.For, target, it, body, pos=p)
+        body, orelse = self._parse_loop_suites()
+        return self._new(ast.For, target, it, body, orelse, pos=p)
 
     def _parse_suite(self):
         """Тело блока: либо INDENT…DEDENT, либо простые инструкции на той же строке после ':'."""

@@ -70,7 +70,7 @@ the rule is stated.
 ```
 values          int, float, str, bytes, bool, none, Decimal
                 list, dict, set, tuple
-control         if / elif / else, for, while, break, continue, pass
+control         if / elif / else, for / else, while / else, break, continue, pass
                 ternary:  a if cond else b
 {DEL}
 operators       + - * / // % **, comparisons, and / or / not, in / not in

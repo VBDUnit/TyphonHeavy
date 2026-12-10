@@ -174,6 +174,8 @@ class _NameWalker:
             self.walk(node.iter, False, deeper)
             self.walk(node.target, True, deeper)
             self.walk(node.body, False, deeper)
+            if node.orelse:
+                self.walk(node.orelse, False, deeper)
             return
 
         if t == "ExceptHandler":
