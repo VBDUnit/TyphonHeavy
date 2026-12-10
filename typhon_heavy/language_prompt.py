@@ -68,7 +68,7 @@ the rule is stated.
 ## WHAT IS THERE
 
 ```
-values          int, float, str, bytes, bool, none, Decimal
+values          int, float, str, bytes, bool, None, Decimal
                 list, dict, set, tuple
 control         if / elif / else, for / else, while / else, break, continue, pass
 keywords        data.decode(encoding="utf-8", errors="replace"), items.sort(reverse=True),
