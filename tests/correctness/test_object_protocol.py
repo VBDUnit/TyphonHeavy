@@ -424,7 +424,8 @@ class Учёт(unittest.TestCase):
         def цена(код):
             r = прогон("s = seg.make([1])\n" + код)
             self.assertTrue(r.ok, r.error and r.error.message)
-            return ЗАПАС - r.serotonin_remaining
+            # Исключаем отдельную предоплату нормализации исходника разной длины.
+            return ЗАПАС - r.serotonin_remaining - len(код)
         база = цена("1")
         self.assertEqual((цена("len(s)") - база) - (цена("s.tag('a')") - база), 130)
 

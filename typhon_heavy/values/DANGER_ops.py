@@ -1470,7 +1470,7 @@ def resolve_method(serotonin, value, name, registry=None, type_registry=None):
             return _calls.вызвать_метод(sero, registry, type_registry, _v, _n, args, kwargs)
         return _вызов_фасада
     from . import DANGER_methods as methods   # отложенный импорт, чтобы не было кольца импорта
-    method = methods.lookup(value, name)
+    method = methods.lookup(value, name, registry)
     if method is None:
         _нет_у_decimal(value, name)
         raise TyphonError(ErrorKind.TYPE, "'%s' object has no attribute '%s'" % (type_name(value), name), guest_type="AttributeError")

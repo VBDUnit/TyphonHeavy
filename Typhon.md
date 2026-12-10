@@ -399,7 +399,8 @@ here` снята в 0.11.1).
   методов есть только предикаты `is_*`; остальные (`sqrt`, `quantize`, …) дают отказ
   `python_mismatch` с признаком `decimal-method`, NaN с нагрузкой (`Decimal("NaN123")`) — с
   признаком `nan-payload`.
-- **`list.sort()` без аргументов.** Обратный порядок — `sorted(x, reverse=True)`.
+- `items.sort(reverse=True)` устойчиво сортирует список на месте. Параметр `key` не поддерживается.
+- `data.decode(encoding="utf-8", errors="replace")`, `enumerate(iterable=items, start=1)` и `min(items, default=None)` / `max(items, default=None)` принимают указанные имена.
 - **Присваивания срезу нет:** `x[0] = 9` работает, `x[1:3] = [8, 9]` — нет.
 - **`%`-форматирование** есть у строк (0.11.1, как в Python: флаги, ширина, точность, `*`,
   `%(имя)s` со словарём), у байтов — нет.
