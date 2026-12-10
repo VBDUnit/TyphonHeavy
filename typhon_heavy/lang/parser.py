@@ -23,6 +23,8 @@
 
 import unicodedata
 
+from bisect import bisect_right
+
 from . import ast_nodes as ast
 from .tokens import Tok, KEYWORDS
 from .lexer import tokenize
@@ -192,6 +194,8 @@ _BINOP_BP = {
 _COMPARE_OPS = {"<", ">", "<=", ">=", "==", "!="}
 
 _AUG_OPS = {"+=", "-=", "*=", "/=", "//=", "%=", "**=", "&=", "|=", "^=", ">>=", "<<="}
+
+_LITERAL_TOKENS = (Tok.STRING, Tok.BYTES, Tok.FSTRING)
 
 _SIMPLE_ESCAPES = {
     "n": "\n", "t": "\t", "r": "\r", "\\": "\\", "'": "'", '"': '"',
@@ -1160,29 +1164,48 @@ class _Parser:
             return self._new(ast.Slice, lower, upper, step, pos=p)
         return lower
 
+    def _parse_literals(self):
+        """One atom for a run of text or byte literals on the same logical line."""
+        first = self._cur()
+        is_bytes = first.type == Tok.BYTES
+        if self._peek(1).type not in _LITERAL_TOKENS:
+            self._advance()
+            if first.type == Tok.FSTRING:
+                raw, template = first.value
+                return self._parse_fstring(raw, template, first.position, first.body_position)
+            return self._new(ast.Bytes if is_bytes else ast.Str, first.value, pos=first.position)
+        formatted = False
+        parts = []
+        while self._cur().type in _LITERAL_TOKENS:
+            token = self._advance()
+            self.serotonin.stress(1)
+            if (token.type == Tok.BYTES) != is_bytes:
+                self._error("cannot mix bytes and nonbytes literals", token.position)
+            if token.type == Tok.FSTRING:
+                formatted = True
+                raw, template = token.value
+                parsed = self._parse_fstring(raw, template, token.position, token.body_position)
+                self.serotonin.stress(len(parsed.parts))
+                parts.extend(parsed.parts)
+            else:
+                parts.append(token.value)
+        if formatted:
+            return self._new(ast.FString, parts, pos=first.position)
+        size = 0
+        for part in parts:
+            self.serotonin.stress(1)
+            size += len(part)
+        self.serotonin.stress_magnitude(size, 25)
+        self.serotonin.stress(size)
+        value = (b"" if is_bytes else "").join(parts)
+        return self._new(ast.Bytes if is_bytes else ast.Str, value, pos=first.position)
+
     def _parse_atom(self):
         t = self._cur()
         if t.type == Tok.NUMBER:
             self._advance(); return self._new(ast.Num, t.value, pos=t.position)
-        if t.type == Tok.STRING:
-            self._advance()
-            # ⚠ СКЛЕЙКА ЛИТЕРАЛОВ — питоновская форма, которой здесь нет.
-            #
-            # `"a" "b"` в Python даёт "ab". Здесь давало «ожидалось `)`» или «ожидался конец
-            # строки» — то есть указывало на скобку, которой не хватает, хотя причина в
-            # другом. Автор идёт искать пропущенную скобку и не находит.
-            if self._at_type(Tok.STRING) or self._at_type(Tok.BYTES):
-                self._error(_отказ(
-                    "implicit string concatenation is blocked here: `\"a\" \"b\"` does not join into "
-                    "one string here. Use `+` between them."),
-                    t.position, mismatch="implicit-concat")
-            return self._new(ast.Str, t.value, pos=t.position)
-        if t.type == Tok.BYTES:
-            self._advance(); return self._new(ast.Bytes, t.value, pos=t.position)
-        if t.type == Tok.FSTRING:
-            self._advance()
-            is_raw, template = t.value
-            return self._parse_fstring(is_raw, template, t.position)
+        if t.type in _LITERAL_TOKENS:
+            return self._parse_literals()
         if t.type == Tok.NAME:
             if t.value == "True":
                 self._advance(); return self._new(ast.Const, True, pos=t.position)
@@ -1331,7 +1354,21 @@ class _Parser:
 
     # ───────── f-строки ─────────
 
-    def _parse_fstring(self, is_raw, template, pos):
+    def _parse_fstring(self, is_raw, template, pos, body_position):
+        # Index physical lines once. Nested format fields can be parsed out of order.
+        self.serotonin.stress(len(template))
+        starts = [0]
+        for offset, char in enumerate(template):
+            if char == "\n":
+                self.serotonin.stress(1)
+                starts.append(offset + 1)
+
+        def position_at(offset):
+            self.serotonin.stress(len(starts).bit_length())
+            line = bisect_right(starts, offset) - 1
+            column = body_position.column if line == 0 else 1
+            return Position(body_position.line + line, column + offset - starts[line])
+
         parts = []
         buf = []
         i = 0
@@ -1353,7 +1390,7 @@ class _Parser:
                     buf.append("{"); i += 2; continue
                 if buf:
                     parts.append(decode("".join(buf))); buf = []
-                field_parts, i = self._parse_fstring_field(template, i + 1, pos)
+                field_parts, i = self._parse_fstring_field(template, i + 1, pos, position_at)
                 parts.extend(field_parts)
                 continue
             if c == "}":
@@ -1365,13 +1402,14 @@ class _Parser:
             parts.append(decode("".join(buf)))
         return self._new(ast.FString, parts, pos=pos)
 
-    def _parse_fstring_field(self, template, start, pos):
+    def _parse_fstring_field(self, template, start, pos, position_at):
         """Разобрать поле `{ … }` ЧЕСТНО. Один проход с КОРРЕКТНЫМ пропуском строковых литералов
         (экранирование `\\<символ>` и тройные кавычки) и учётом скобок находит, где КОНЧАЕТСЯ
         выражение, — первый на глубине скобок 0 терминатор: ':' (формат), '!r/!s/!a' (преобразование),
         отладочный '=' формы `{expr=}` или закрывающая '}'. Дальше текст выражения отдаётся
         настоящему разборщику (`_parse_embedded_expr`), он же и проверяет корректность. Возвращает
         (список_частей, next_i): обычно [FormattedValue]; для `{expr=}` — [литерал-«expr=», FV]."""
+        pos = position_at(start - 1)
         n = len(template)
         i = start
         depth = 0
@@ -1413,10 +1451,10 @@ class _Parser:
             while marker < n and template[marker] in " \t":
                 marker += 1
             debug_literal = template[start:marker]           # «expr=» с пробелами как в исходнике
-            conv, spec, j = self._read_conv_spec(template, marker, n, pos)
+            conv, spec, j = self._read_conv_spec(template, marker, n, pos, position_at)
             if conv is None and spec is None:
                 conv = "r"                                   # {x=} без формата → repr
-            value = self._parse_embedded_expr(template, start, expr_end, pos)
+            value = self._parse_embedded_expr(template, start, expr_end, pos, position_at)
             fv = self._new(ast.FormattedValue, value, conv, spec, pos=pos)
             return [debug_literal, fv], j
 
@@ -1427,10 +1465,10 @@ class _Parser:
             conv = template[j + 1]                           # r/s/a (проверено сканером)
             j += 2
         if j < n and template[j] == ":":
-            spec, j = self._read_fstring_spec(template, j + 1, pos)
+            spec, j = self._read_fstring_spec(template, j + 1, pos, position_at)
         if j >= n or template[j] != "}":
             self._error("f-string: expecting '}'", pos)
-        value = self._parse_embedded_expr(template, start, expr_end, pos)
+        value = self._parse_embedded_expr(template, start, expr_end, pos, position_at)
         return [self._new(ast.FormattedValue, value, conv, spec, pos=pos)], j + 1
 
     def _skip_string(self, template, i, n, pos):
@@ -1459,7 +1497,7 @@ class _Parser:
             j += 1
         self._error("f-string: unterminated string", pos)
 
-    def _read_conv_spec(self, template, k, n, pos):
+    def _read_conv_spec(self, template, k, n, pos, position_at):
         """После отладочного '=' прочитать необязательные !преобразование и :формат, затем '}'.
         Вернуть (conv|None, spec|None, индекс_после_'}')."""
         while k < n and template[k] in " \t":
@@ -1472,12 +1510,12 @@ class _Parser:
             conv = template[k + 1]
             k += 2
         if k < n and template[k] == ":":
-            spec, k = self._read_fstring_spec(template, k + 1, pos)
+            spec, k = self._read_fstring_spec(template, k + 1, pos, position_at)
         if k >= n or template[k] != "}":
             self._error("f-string: expecting '}'", pos)
         return conv, spec, k + 1
 
-    def _read_fstring_spec(self, template, start, pos):
+    def _read_fstring_spec(self, template, start, pos, position_at):
         """Прочитать указатель формата после ':' до ЗАКРЫВАЮЩЕЙ '}' поля. Указатель — мини-f-строка:
         он может содержать вложенные поля `{expr[!conv][:spec]}`, которые ВЫЧИСЛЯЮТСЯ во время работы и
         собирают итоговую строку указателя (например, `{x:{width}.{prec}f}`). Литеральные куски
@@ -1493,7 +1531,7 @@ class _Parser:
             if c == "{":                                 # вложенное поле (без '{{'-экранирования:
                 if buf:                                  # литеральная '{' в указателе всё равно невалидна)
                     parts.append("".join(buf)); buf = []
-                field_parts, i = self._parse_fstring_field(template, i + 1, pos)
+                field_parts, i = self._parse_fstring_field(template, i + 1, pos, position_at)
                 parts.extend(field_parts)
                 continue
             if c == "}":
@@ -1505,12 +1543,15 @@ class _Parser:
             return "".join(parts), i
         return self._new(ast.FString, parts, pos=pos), i  # иначе — мини-шаблон, соберётся при работе
 
-    def _parse_embedded_expr(self, template, start, end, pos):
+    def _parse_embedded_expr(self, template, start, end, pos, position_at):
+        self.serotonin.stress(end - start)
         raw = template[start:end]
         text = raw.strip()                           # ведущие/хвостовые пробелы поля {  x  } — не отступ
         if text == "":
             self._error("f-string: valid expression required before '}'", pos)
-        sub_tokens = tokenize(self.serotonin, text)
+        self.serotonin.stress(len(raw))
+        leading = len(raw) - len(raw.lstrip())
+        sub_tokens = tokenize(self.serotonin, text, origin=position_at(start + leading))
         sub = _Parser(self.serotonin, sub_tokens)
         sub.depth = self.depth                       # глубину продолжаем, не обнуляем
         sub._allow_del = self._allow_del             # и флаг `del` — тот же
