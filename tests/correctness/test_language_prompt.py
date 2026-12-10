@@ -148,7 +148,7 @@ class СодержаниеПромптаЯзыка(unittest.TestCase):
         # Рамка ожиданий — правилом среды, без сравнения с чужими языками («VB6» снято).
         self.assertIn("Functions here are plain procedures", self.промпт)
         self.assertNotIn("VB6", self.промпт)
-        for граница in ("nested def", "Default expressions", "def name(a, *rest)", "**kwargs in def", "closures"):
+        for граница in ("nested def", "Default expressions", "def name(a, *rest)", "**options", "closures"):
             with self.subTest(граница=граница):
                 self.assertIn(граница, self.промпт)
 

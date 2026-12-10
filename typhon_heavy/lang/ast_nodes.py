@@ -77,7 +77,8 @@ class FuncDef(Node):
     выровненные по params; None означает обязательный параметр. Возникает вопрос
     «а делать ли X, ведь в Python оно есть» — сверяемся с VB6, и почти всегда ответ «нет».
     """
-    _fields = ("name", "params", "body", "defaults", "vararg")
+    # params[:positional_count] accept positions, remaining fixed parameters require names.
+    _fields = ("name", "params", "body", "defaults", "positional_count", "vararg", "kwarg")
 
 class Return(Node):
     """Возврат из подпрограммы. `value` может быть None — тогда функция вернёт `none`.

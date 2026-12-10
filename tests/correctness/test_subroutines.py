@@ -128,7 +128,7 @@ class ЧегоУПодпрограммНЕТ(unittest.TestCase):
         self.assertEqual(прогон("def f(a=1):\n    return a\nf()").value, 1)
 
     def test_словарь_именованных_параметров_в_объявлении(self):
-        self.проверить("def f(**a):\n    return 1\nf()", "Use named parameters or a final `*rest`")
+        self.assertEqual(прогон("def f(**a):\n    return a['x']\nf(x=1)").value, 1)
 
     def test_повторный_параметр(self):
         self.проверить("def f(a, a):\n    return a\nf(1, 2)", "duplicate argument")

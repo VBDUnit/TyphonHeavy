@@ -1166,16 +1166,7 @@ class Evaluator:
         тяжёлым телом опаснее рекурсии с лёгким — и теперь это видно.
         """
         from .values.DANGER_argbind import bind_function
-        значения, rest = bind_function(
-            self.serotonin, объявление.name, объявление.params, объявление.defaults,
-            defaults, аргументы, keywords, variadic=объявление.vararg is not None)
-        self.serotonin.stress(len(объявление.params))
-        новый_кадр = dict(zip(объявление.params, значения))
-        if объявление.vararg is not None:
-            self.serotonin.stress(1)
-            self.serotonin.stress(len(объявление.vararg))
-            новый_кадр[объявление.vararg] = rest
-
+        новый_кадр = bind_function(self.serotonin, объявление, defaults, аргументы, keywords)
         прежний_кадр, прежние_global = self._frame, self._globals
         прежние_присв = self._присваиваемые
         # Какие имена тело присваивает: нужно, чтобы отличить «читают локальную до

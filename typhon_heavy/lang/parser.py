@@ -763,34 +763,7 @@ class _Parser:
             self._error("expected a function name after 'def'")
         имя = self._advance().value
         self._expect_op("(")
-        параметры = []
-        имена_параметров = set()
-        умолчания = []
-        есть_умолчание = False
-        vararg = None
-        while not self._at_op(")"):
-            if параметры:
-                self._expect_op(",")
-                if self._at_op(")"):
-                    break                                  # висячая запятая — норма
-            if self._at_op("*") or self._at_op("**"):
-                vararg = self._parse_vararg(имена_параметров)
-                break
-            имя_п = self._parse_parameter_name(имена_параметров)
-            if self._at_op(":"):
-                # Аннотация параметра — тот же отказ, что у `x: int = 5`. Было «expected ','».
-                # Помечается только полная форма: `def f(a:)` неверна и в Python.
-                полная = self._peek(1).type == Tok.NAME
-                self._error(_АННОТАЦИЯ_ТИПА, mismatch="annotation" if полная else None)
-            умолчание = None
-            if self._at_op("="):
-                self._advance()
-                умолчание = self.parse_expr()
-                есть_умолчание = True
-            elif есть_умолчание:
-                self._error("non-default argument follows default argument")
-            умолчания.append(умолчание)
-            параметры.append(имя_п)
+        params, defaults, positional_count, vararg, kwarg = self._parse_parameters()
         self._expect_op(")")
         стрелка = self._peek(1)
         if self._at_op("-") and стрелка.type == Tok.OP and стрелка.value == ">":
@@ -803,7 +776,7 @@ class _Parser:
             тело = self._parse_suite()
         finally:
             self._уровень_функции -= 1
-        return self._new(ast.FuncDef, имя, параметры, тело, умолчания, vararg, pos=p)
+        return self._new(ast.FuncDef, имя, params, тело, defaults, positional_count, vararg, kwarg, pos=p)
 
     def _parse_parameter_name(self, seen):
         token = self._cur()
@@ -814,27 +787,61 @@ class _Parser:
         if name in seen:
             self._error("duplicate argument '%s' in function definition" % name, token.position)
         seen.add(name)
+        if self._at_op(":"):
+            if self._peek(1).type == Tok.NAME:
+                self._error(_АННОТАЦИЯ_ТИПА, mismatch="annotation")
+            self._error("expected a type after ':'")
         return name
 
-    def _parse_vararg(self, seen):
-        token = self._advance()
-        if token.value == "**" and self._at_type(Tok.NAME):
-            self._error(_отказ("Use named parameters or a final `*rest`."),
-                        token.position, mismatch="star-args")
-        if self._at_op(",") and self._peek(1).type == Tok.NAME:
-            self._error(_отказ("Use named parameters or a final `*rest`."),
-                        token.position, mismatch="star-args")
-        name = self._parse_parameter_name(seen)
-        if self._at_op(":"):
-            self._error(_АННОТАЦИЯ_ТИПА, mismatch="annotation")
-        if self._at_op("="):
-            self._error("var-positional argument cannot have a default value")
-        if self._at_op(","):
+    def _parse_parameters(self):
+        params, defaults = [], []
+        seen = set()
+        positional_count = None
+        vararg = kwarg = None
+        seen_default = False
+        while not self._at_op(")"):
+            self.serotonin.stress(1)
+            token = self._cur()
+            if self._at_op("**"):
+                self._advance()
+                kwarg = self._parse_parameter_name(seen)
+                if self._at_op("="):
+                    self._error("var-keyword argument cannot have a default value")
+                if self._at_op(","):
+                    self._advance()
+                if not self._at_op(")"):
+                    self._error("no parameters may follow a var-keyword parameter")
+                break
+            if self._at_op("*"):
+                if positional_count is not None:
+                    self._error("only one * is allowed in a function signature", token.position)
+                positional_count = len(params)
+                self._advance()
+                if self._at_op(","):
+                    self._advance()
+                    if not self._at_type(Tok.NAME):
+                        self._error("named arguments must follow bare *", self._cur().position)
+                    continue
+                vararg = self._parse_parameter_name(seen)
+                if self._at_op("="):
+                    self._error("var-positional argument cannot have a default value")
+            else:
+                parameter = self._parse_parameter_name(seen)
+                default = None
+                if self._at_op("="):
+                    self._advance()
+                    default = self.parse_expr()
+                    seen_default = True
+                elif positional_count is None and seen_default:
+                    self._error("non-default argument follows default argument", token.position)
+                params.append(parameter)
+                defaults.append(default)
+            if not self._at_op(","):
+                break
             self._advance()
-        if not self._at_op(")"):
-            self._error(_отказ("`*rest` must be the last parameter here."),
-                        mismatch="star-args")
-        return name
+        if positional_count is None:
+            positional_count = len(params)
+        return params, defaults, positional_count, vararg, kwarg
 
     def _parse_optional_else(self):
         if not self._at_name("else"):

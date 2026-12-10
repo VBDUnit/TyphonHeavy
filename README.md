@@ -38,6 +38,8 @@ typhon_heavy.tre.findall(r"\d+", "a1 b22 c333")                      # ['1', '22
 typhon_heavy.run('import re\nre.findall(r"\\d+", "a1 b22")', 1_000_000).value  # ['1', '22']
 ```
 
+В `def draw(*points, color, width=2, **options)` параметр `color` обязателен при вызове по имени. Функция получает кортеж `points` и отдельный словарь `options` на каждый вызов.
+
 В скриптах можно декодировать байты через `data.decode(errors="replace")`, сортировать список на месте через `rows.sort(reverse=True)` и нумеровать его через `enumerate(iterable=rows, start=1)`. Для пустой выборки `min(rows, default=None)` и `max(rows, default=None)` возвращают `None`.
 
 С фасадом — образец `facades/tablefacade.py`, таблица чисел:
