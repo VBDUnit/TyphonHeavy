@@ -52,12 +52,22 @@ For direct file access in scripts, configure a filesystem backend and per-run ac
 
 Use `typhon.get_language_prompt()` to describe the language to a script author or language model. Use `typhon.catalog(facade_paths)` to inspect facade descriptions, sections, and signatures. The catalog loads the supplied facade files in a worker process.
 
-## Resource limits and documentation
+## How Typhon limits resource use
 
-The work budget (`serotonin`) is charged before operations. Facades account for memory through their runtime interface. By default, scripts and facades execute in a worker process with host-side memory and time limits. See the reference for platform behavior and language differences.
+An untrusted script can tie up a CPU with an endless loop or exhaust memory with a single expensive operation. Typhon estimates the cost of work up front. Before each run, the host sets a supply of serotonin (`serotonin`), the interpreter’s “calming hormone”. This is one work budget shared across all stages, from source text to result.
+
+The lexer spends serotonin as it reads characters and emits tokens, the parser as it builds the syntax tree, and the interpreter as it evaluates expressions and executes each loop iteration. Each such step costs at least one unit. Typhon calls this charge *stress*. The charge increases with the potential cost of the operation. For example, parsing an expression costs more as its nesting gets deeper. If the remaining budget cannot cover a step, Typhon stops the run before taking that step.
+
+Facades also share a memory counter called *cortisol*. A facade charges it before allocating memory and releases the charge when it frees that memory. An allocation that would exceed the shared limit is rejected in advance.
+
+By default, the script runs in a separate worker process. The reference describes the additional host-side memory and time limits and how they vary by platform.
+
+## Reference
 
 - [Typhon.md](Typhon.md) describes the language, TyphonRegex, facade authoring, filesystem rules, host interface, worker processes, errors, and API in Russian.
 - [How to write a facade](Typhon.md#как-писать-фасад) describes annotations, exported members, and resource accounting.
+
+## Tests
 
 Run the test suite from the repository root.
 
