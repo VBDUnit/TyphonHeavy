@@ -67,6 +67,14 @@ By default, the script runs in a separate worker process. The reference describe
 - [Typhon.md](Typhon.md) describes the language, TyphonRegex, facade authoring, filesystem rules, host interface, worker processes, errors, and API in Russian.
 - [How to write a facade](Typhon.md#как-писать-фасад) describes annotations, exported members, and resource accounting.
 
+After installation with pip, use the Python standard library to read the bundled `README.md`, `README_RU.md`, and `Typhon.md` files.
+
+```python
+from importlib.resources import files
+
+reference = files("typhon_heavy").joinpath("docs", "Typhon.md").read_text(encoding="utf-8")
+```
+
 ## Tests
 
 Run the test suite from the repository root.

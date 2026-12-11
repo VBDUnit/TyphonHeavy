@@ -67,6 +67,14 @@ print(result.output)  # ['3\n']
 - [Typhon.md](Typhon.md) описывает язык, TyphonRegex, фасады, файловые правила, интерфейс хоста, процессы-исполнители, ошибки и API.
 - [Как писать фасад](Typhon.md#как-писать-фасад) описывает аннотации, доступные скрипту члены и учёт ресурсов.
 
+После установки через pip файлы `README.md`, `README_RU.md` и `Typhon.md` доступны через стандартную библиотеку Python.
+
+```python
+from importlib.resources import files
+
+reference = files("typhon_heavy").joinpath("docs", "Typhon.md").read_text(encoding="utf-8")
+```
+
 ## Тесты
 
 Из корня репозитория выполните

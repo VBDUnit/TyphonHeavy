@@ -1,0 +1,33 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "typhonheavy"
+dynamic = ["version"]
+description = "A zero-dependency interpreter for a sandboxed subset of Python with host-defined facades"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Dmitry Moskvin (VBDUnit)" }]
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/VBDUnit/TyphonHeavy"
+Documentation = "https://github.com/VBDUnit/TyphonHeavy/blob/main/Typhon.md"
+
+[tool.hatch.version]
+path = "typhon_heavy/__init__.py"
+
+[tool.hatch.build.targets.sdist]
+only-include = ["typhon_heavy", "tests", "facades", "tests_unknown", "tools", "README.md", "README_RU.md", "Typhon.md", "LICENSE", "pyproject.toml"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["typhon_heavy"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"README.md" = "typhon_heavy/docs/README.md"
+"README_RU.md" = "typhon_heavy/docs/README_RU.md"
+"Typhon.md" = "typhon_heavy/docs/Typhon.md"
+"LICENSE" = "typhon_heavy/docs/LICENSE"
