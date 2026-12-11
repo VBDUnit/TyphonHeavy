@@ -355,8 +355,12 @@ here` снята в 0.11.1).
 С параметром `script_files=True` (только вместе с `core_module`, `fs_rules`, `fs_base`) у скрипта
 есть `open(путь, режим="r", encoding="utf-8")` — режимы `r w a x` и `rb wb ab xb`, — файловый
 объект (`read`, `readline`, `readlines`, перебор строк, `write`, `writelines`, `close`,
-`flush`, `name`, `mode`, `closed`) и модуль `os`: `listdir`, `mkdir`, `makedirs`, `remove`,
-`rename`, `getcwd`, `os.path.exists/isfile/isdir/getsize/join/basename/dirname/splitext`.
+`flush`, `name`, `mode`, `closed`) и модуль `os`.
+
+- `os.getcwd()` возвращает текущий каталог запуска. После `os.chdir(path)` от этого каталога отсчитываются относительные пути в скрипте и в фасадах, использующих файловую систему запуска.
+- Для работы с файлами и каталогами доступны `os.listdir`, `os.walk`, `os.mkdir`, `os.makedirs`, `os.remove` и `os.rename`.
+- В `os.path` доступны `exists`, `isfile`, `isdir`, `getsize`, `abspath`, `normpath`, `isabs`, `join`, `basename`, `dirname` и `splitext`.
+
 Без флага — `open` заблокирован, имени `os` нет.
 
 У текстового `open()` параметр `newline` принимает `None`, `""`, `"\n"`, `"\r"` и `"\r\n"`.
@@ -410,8 +414,8 @@ here` снята в 0.11.1).
   `f = 'a'.upper` — нет; поэтому невозможны и `sorted(x, key=abs)`, и `sorted(x, key=xs.count)`.
   Отказ — `python_mismatch` с признаком `func-as-value`.
 - **На неверных аргументах язык строже Python.** Там, где Python молча приводит аргумент,
-  требуется точный тип: `'abc'.splitlines('a')` — ошибка типа. Всё, что Python принимает
-  правильно, принимается и здесь. Исключение: `math.prod(x, 10)` проходит позиционно, хотя в
+  требуется точный тип: `'abc'.splitlines('a')` — ошибка типа. У отдельных функций различается и способ передачи аргументов. Например,
+  `math.prod(x, 10)` проходит позиционно, хотя в
   Python `start` — только именованный.
 - **Нет `frozenset`, `bytearray`, комплексных чисел.**
 - **Дробная тригонометрия и логарифмы** (`math`) берутся у платформы: последний разряд может от
