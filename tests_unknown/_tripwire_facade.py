@@ -75,7 +75,10 @@ def _члены_растяжки(помечать):
 class _Основа(TyphonCustomType):
     """Обычные члены — те же у обоих типов."""
 
-    TYPHON_RETURNABLE = staticmethod(lambda объект, serotonin: {"size": объект._размер})
+    @staticmethod
+    def TYPHON_RETURNABLE(объект, serotonin):
+        serotonin.stress(1)
+        return {"size": объект._размер}
     ЖУРНАЛ = ЖУРНАЛ          # тесту: модуль фасада в sys.modules не кладётся
 
     def __init__(self, milieu):
