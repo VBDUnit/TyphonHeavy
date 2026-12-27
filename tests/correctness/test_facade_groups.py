@@ -560,6 +560,51 @@ class РучкиНаружу(unittest.TestCase):
                 self.assertNotEqual(r.error.kind, ErrorKind.INTERNAL)
 
 
+class SnapshotHints(unittest.TestCase):
+    hint = ("`print(obj)` for a local preview or "
+            "`publish_result(obj)` to send a snapshot to the caller.")
+
+    def setUp(self):
+        self.registry = TypeRegistry()
+
+    def register(self, package, exporter):
+        image = тип("Image", (("crop", "edit::Crop the image."),
+                              ("flip", "edit::Flip the image.")))
+        image.TYPHON_RETURNABLE = exporter
+        self.registry.register_facade(Facade(
+            name=package, description="A package for testing snapshots.", objects=[image],
+            groups=[Group("edit", "Editing image contents.")]))
+        return image
+
+    def test_one_hint_per_visible_type_in_all_views(self):
+        def export(obj, serotonin):
+            raise AssertionError("Help must not make a snapshot")
+
+        reg = self.registry
+        image = self.register("Pictures", staticmethod(export))
+        self.register("Charts", None)
+        self.assertNotIn(self.hint, reg.get_facades_prompt(only="Pictures"))
+        self.assertNotIn(self.hint, reg.get_group_prompt("edit из Charts"))
+        self.assertIn(image.TYPHON_DESCRIPTION, reg.get_facades_prompt(only="Pictures/Image"))
+        for view in (reg.get_facades_prompt(only="Pictures/Image"),
+                     reg.get_facades_prompt(groups=["edit"]),
+                     reg.get_group_prompt("edit из Pictures"), reg.get_group_prompt("edit"),
+                     reg.get_members_prompt(["crop", "flip"])):
+            self.assertEqual(view.count(self.hint), 1, view)
+            self.assertNotIn("TYPHON_RETURNABLE", view)
+        reg.unregister_facade("Pictures")
+        self.register("Pictures", None)
+        self.assertNotIn(self.hint, reg.get_members_prompt("crop"))
+
+    def test_registration_and_help_do_not_invoke_descriptors(self):
+        class Trap:
+            def __get__(self, obj, owner):
+                raise AssertionError("Help must not invoke a descriptor")
+
+        self.register("Pictures", Trap())
+        self.assertNotIn(self.hint, self.registry.get_group_prompt("edit"))
+
+
 if __name__ == "__main__":
     unittest.main()
 
