@@ -148,6 +148,9 @@
 # `eval`/`exec`/`exit`/`quit` исполняют Typhon и не имеют питоновского эквивалента,
 # поэтому сверяются с ожидаемым значением напрямую, а не через оракул.
 САМОПРОВЕРКА = {
+    # The default host has no result destination. The configured variant is exercised in test_output_parts.
+    "builtin.publish_result": [("try:\n    publish_result('x')\nexcept ValueError:\n    exit('no sink')",
+                                "no sink")],
     # Рефлексия: типы у нас свои, и прямая сверка с питоновскими невозможна, поэтому оракулом
     # здесь служит ожидаемое значение.
     # ⚠ Ожидания — ФОРМАТ ПЕРЕВОЗКИ, а не имя типа: сквозь границу тип едет строкой с
