@@ -165,3 +165,60 @@ class TestToTyphonTopology(unittest.TestCase):
         self.assertIsNotNone(out)
         self.assertLess(10 ** 5 - f.remaining, 10000)        # O(узлы+рёбра), не миллионы
         self.assertIs(out[0], out[1])              # разделение сохранено
+
+
+class TestTupleCycles(unittest.TestCase):
+    def test_graph_in_both_directions(self):
+        items = []
+        mapping = {}
+        root = (items, mapping)
+        indirect = ((root,), root)
+        items.extend([indirect, root, indirect])
+        mapping.update(first=indirect, root=root, last=123)
+        inp = [root, root, indirect]
+        cloned = convert.to_typhon(F(), inp)
+        for out in (cloned, convert.from_typhon(F(), cloned)):
+            with self.subTest(mapping=type(out[0][1])):
+                a, b = out[0], out[2]
+                self.assertIsNot(a, root)
+                self.assertIsNot(a[0], items)
+                self.assertIsNot(a[1], mapping)
+                self.assertIs(out[1], a)
+                self.assertIs(a[0][0], b)
+                self.assertIs(a[0][1], a)
+                self.assertIs(a[0][2], b)
+                self.assertIs(b[0][0], a)
+                self.assertIs(b[1], a)
+                self.assertEqual(list(a[1]), ["first", "root", "last"])
+                self.assertIs(a[1]["first"], b)
+                self.assertIs(a[1]["root"], a)
+                self.assertEqual(a[1]["last"], 123)
+
+    def test_many_back_edges_stay_linear(self):
+        for size in (48, 96):
+            root = tuple([] for _ in range(size))
+            for child in root:
+                child.append(root)
+            for copy in (convert.to_typhon, convert.from_typhon):
+                with self.subTest(copy=copy.__name__, size=size):
+                    s = F(100_000)
+                    out = copy(s, root)
+                    self.assertTrue(all(child[0] is out for child in out))
+                    self.assertLess(100_000 - s.remaining, size * 100)
+                    with self.assertRaises(TyphonError) as caught:
+                        copy(F(10), root)
+                    self.assertEqual(caught.exception.kind, ErrorKind.BURNOUT)
+
+    def test_worker_input_and_output_independently(self):
+        import typhon_heavy as t
+
+        items = []
+        root = (items,)
+        items.append(root)
+        result = t.run("a is b and a[0][0] is a", inputs={"a": root, "b": root},
+                       serotonin=1_000_000)
+        self.assertTrue(result.ok, result.error)
+        self.assertIs(result.value, True)
+        result = t.run("a = []\nt = (a,)\na.append(t)\nt", serotonin=1_000_000)
+        self.assertTrue(result.ok, result.error)
+        self.assertIs(result.value[0][0], result.value)

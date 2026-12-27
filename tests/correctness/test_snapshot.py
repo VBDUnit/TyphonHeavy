@@ -50,6 +50,18 @@ class SnapshotTest(unittest.TestCase):
             self.assertIs(result.value["a"][0], result.value["b"])
             self.assertIs(result.value["a"], result.value["b"])
 
+    def test_snapshot_shared_across_a_tuple_cycle(self):
+        for local in (False, True):
+            with self.subTest(local=local):
+                # Build the outer list before closing the cycle. List construction
+                # intentionally charges a full traversal of its operands.
+                r = self.execute("mapping", "a = []\nt = (a, x)\nout = [t, x]\na.append(t)\nout", local)
+                self.assertTrue(r.ok, r.error)
+                root, snapshot = r.value
+                self.assertIs(root[0][0], root)
+                self.assertIs(root[1], snapshot)
+                self.assertEqual(snapshot, {"count": 1})
+
     def test_memory_is_retained_once_per_snapshot_until_handoff(self):
         for local in (False, True):
             for expr in ("[x,y]", "[x,x]"):
