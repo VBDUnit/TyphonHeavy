@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Dmitry Moskvin (VBDUnit)
 """Cost, cleanup and wire ordering at the host boundary."""
+import posixpath
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from typhon_heavy import output_parts as output
@@ -20,6 +22,23 @@ class PartsTest(unittest.TestCase):
         self.cortisol = self.ev.milieu.organism.cortisol
         self.parts.publish, self.parts.first = True, True
         return self.parts
+
+    def test_only_opted_in_hosts_get_the_leaf_in_the_first_frame(self):
+        for enabled, kind, hint, ext in ((False, 'bytes', None, 'CSV'), (True, 'file', 'Отчёт.v2.CSV', None)):
+            with self.subTest(named=enabled):
+                writer = self.make()
+                writer.named_files = enabled
+                self.ev.script_fs = SimpleNamespace(os_path=SimpleNamespace(_ctx=SimpleNamespace(_пути=posixpath)))
+                data = iter((b'X', b''))
+                closed = []
+                source = SimpleNamespace(прочитать=lambda s, n: next(data), закрыть=closed.append)
+                with patch.object(output.files, '_п_getsize', return_value=1), \
+                        patch.object(output.files, 'открыть', return_value=source):
+                    writer.write(True, [], {'file': r'C:\private/first\Отчёт.v2.CSV'})
+                self.assertEqual(self.frames, [('piece', (True, True, kind, hint, ext, 1), b'X', False),
+                                               ('piece', None, b'', True)])
+                self.assertEqual(closed, [self.ev.serotonin])
+                self.assertEqual(self.cortisol.current, 0)
 
     def test_exact_charge_for_transfer_only(self):
         for size in (0, 1, 2, output.WINDOW - 1, output.WINDOW, output.WINDOW + 1):

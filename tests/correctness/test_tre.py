@@ -8,7 +8,6 @@
 finditer в список снимков, бросок TyphonError у базовых форм против RunResult у _extended, выгорание,
 флаг DANGER_run_in_current_process, синонимы _extended_async / _async_extended."""
 
-import asyncio
 import os
 import sys
 import unittest
@@ -86,22 +85,25 @@ class TestRaisingForm(_Base):
         self.assertEqual(cm.exception.kind, ErrorKind.BURNOUT)
 
 
-class TestAsyncForms(_Base):
-    def test_async_value(self):
-        m = asyncio.run(tre.search_async(r"\d+", "x42"))
+class TestAsyncForms(unittest.IsolatedAsyncioTestCase):
+    async def asyncTearDown(self):
+        await typhon_heavy.aclose()
+
+    async def test_async_value(self):
+        m = await tre.search_async(r"\d+", "x42")
         self.assertEqual(m["match"], "42")
 
-    def test_async_extended_both_orders(self):
-        a = asyncio.run(tre.search_extended_async(r"\d+", "x42"))
-        b = asyncio.run(tre.search_async_extended(r"\d+", "x42"))
+    async def test_async_extended_both_orders(self):
+        a = await tre.search_extended_async(r"\d+", "x42")
+        b = await tre.search_async_extended(r"\d+", "x42")
         self.assertIsInstance(a, RunResult)
         self.assertIsInstance(b, RunResult)
         self.assertTrue(a.ok and b.ok)
         self.assertEqual(a.value["match"], b.value["match"])
 
-    def test_async_base_raises(self):
+    async def test_async_base_raises(self):
         with self.assertRaises(TyphonError):
-            asyncio.run(tre.search_async(r"(", "x"))
+            await tre.search_async(r"(", "x")
 
 
 class TestDangerFlag(_Base):

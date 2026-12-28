@@ -67,6 +67,82 @@ class _ОтвечающаяПодделка(FakeProcessIO):
 
 class ПулРаботаетЧерезИнтерфейс(unittest.TestCase):
 
+    def test_cancel_before_ready_reaps_process_and_releases_only_slot(self):
+        async def scenario():
+            arrived = asyncio.Event()
+
+            class DelayedReady(_ОтвечающаяПодделка):
+                async def read_stdout(self, handle, size):
+                    if not arrived.is_set():
+                        arrived.set()
+                        await asyncio.Event().wait()
+                    return await super().read_stdout(handle, size)
+
+            io = DelayedReady()
+            pool = AsyncWorkerPool(io=io, max_workers=1)
+            try:
+                task = asyncio.create_task(pool.submit('1', ЗАПАС))
+                await arrived.wait()
+                task.cancel()
+                with self.assertRaises(asyncio.CancelledError):
+                    await task
+                self.assertEqual(io.calls['kill'], 1)
+                self.assertEqual((await pool.stats())['total'], 0)
+                self.assertTrue((await pool.submit('2', ЗАПАС)).ok)
+            finally:
+                await pool.close()
+            self.assertEqual((await pool.stats())['total'], 0)
+            self.assertFalse(any(io.is_alive(h) for h in io.processes))
+        _прогнать(scenario())
+
+    def test_close_joins_reaper_already_closing_an_idle_process(self):
+        async def scenario():
+            closing, finish = asyncio.Event(), asyncio.Event()
+
+            class SlowKill(_ОтвечающаяПодделка):
+                async def kill(self, handle):
+                    closing.set()
+                    await finish.wait()
+                    await super().kill(handle)
+
+            io = SlowKill()
+            pool = AsyncWorkerPool(io=io, idle_keep=0, idle_period=0, reaper_interval=0.01)
+            self.assertTrue((await pool.submit('1', ЗАПАС)).ok)
+            await closing.wait()
+            close = asyncio.create_task(pool.close())
+            await asyncio.sleep(0)
+            finish.set()
+            await close
+            self.assertFalse(any(io.is_alive(h) for h in io.processes))
+        _прогнать(scenario())
+
+    def test_aclose_joins_idle_pool_retired_by_settings_change(self):
+        async def scenario():
+            closing, finish = asyncio.Event(), asyncio.Event()
+
+            class DelayedKill(_ОтвечающаяПодделка):
+                async def kill(self, handle):
+                    closing.set()
+                    await finish.wait()
+                    await super().kill(handle)
+
+            io = DelayedKill()
+            typhon_heavy.set_process_io(io)
+            try:
+                self.assertTrue((await typhon_heavy.run_async('1', ЗАПАС)).ok)
+                typhon_heavy.configure(**typhon_heavy.get_configuration())
+                close = asyncio.create_task(typhon_heavy.aclose())
+                await closing.wait()
+                self.assertFalse(close.done())
+                finish.set()
+                await close
+                self.assertFalse(any(io.is_alive(h) for h in io.processes))
+            finally:
+                finish.set()
+                await typhon_heavy.aclose()
+                typhon_heavy.set_process_io(None)
+        _прогнать(scenario())
+
     def test_single_task(self):
         async def сценарий():
             io = _ОтвечающаяПодделка(значение=7)

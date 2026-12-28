@@ -71,7 +71,8 @@ class ОдинФайлРазметки(unittest.TestCase):
     """
 
     def test_facade_kit_БЕЗ_зависимостей(self):
-        дерево = ast.parse(io.open(КИТ, encoding="utf-8").read())
+        with io.open(КИТ, encoding="utf-8") as file:
+            дерево = ast.parse(file.read())
         for узел in ast.walk(дерево):
             if isinstance(узел, ast.ImportFrom):
                 self.assertFalse((узел.module or "").startswith("typhon_heavy") or узел.level,

@@ -13,6 +13,7 @@ import asyncio
 import os
 import time
 import unittest
+from types import SimpleNamespace
 
 import typhon_heavy
 from typhon_heavy import api
@@ -32,6 +33,33 @@ def _жив(pid):
 
 
 class БрошенныеВоркеры(unittest.TestCase):
+
+    def test_dead_loop_still_uses_original_process_door(self):
+        killed = []
+        worker = SimpleNamespace(handle=42, _io=SimpleNamespace(kill_now=killed.append))
+        slot = api._Слот()
+        slot.loop = asyncio.new_event_loop()
+        slot.loop.close()
+        slot.pool = SimpleNamespace(_free=[worker])
+
+        async def change_loop():
+            await slot.получить().close()
+
+        asyncio.run(change_loop())
+        self.assertEqual(killed, [42])
+
+    def test_idle_process_reaped_before_asyncio_run_closes_loop(self):
+        async def run_once():
+            result = await typhon_heavy.run_async("6 * 7", 10 ** 6)
+            self.assertEqual(result.value, 42)
+            worker, = api._асинхронный.pool._free
+            return worker._io._procs[worker.handle]
+
+        process = asyncio.run(run_once())
+        self.assertIsNotNone(process.returncode)
+        self.assertTrue(process.stdin.is_closing())
+        self.assertTrue(process.stdout.at_eof())
+        self.assertTrue(process.stderr.at_eof())
 
     def test_снимаются_при_смене_цикла(self):
         async def без_закрытия():

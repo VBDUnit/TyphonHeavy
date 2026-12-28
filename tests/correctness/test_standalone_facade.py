@@ -31,7 +31,8 @@ class ФасадБезTyphon(unittest.TestCase):
         ⚠ Смотрит, что фасад ИМПОРТИРУЕТ, а не что он работает. Работать под Typhon он будет
         в любом случае — там есть всё, чего ему не хватает.
         """
-        дерево = ast.parse(io.open(ТАБЛИЦЫ, encoding="utf-8").read())
+        with io.open(ТАБЛИЦЫ, encoding="utf-8") as file:
+            дерево = ast.parse(file.read())
         модули = set()
         for узел in ast.walk(дерево):
             if isinstance(узел, ast.Import):
@@ -75,7 +76,8 @@ class ФасадБезTyphon(unittest.TestCase):
         Раньше фасад заканчивался `register_facade(...)` — регистрировал себя. Импортировать
         такой файл вне Typhon значило дёрнуть регистрацию там, где регистрировать негде.
         """
-        исходник = io.open(ТАБЛИЦЫ, encoding="utf-8").read()
+        with io.open(ТАБЛИЦЫ, encoding="utf-8") as file:
+            исходник = file.read()
         # В исполняемом коде вызова быть не должно; в комментариях он упоминается — там
         # объясняется, почему его убрали.
         строки = [с for с in исходник.splitlines()
@@ -95,7 +97,8 @@ class ФасадБезTyphon(unittest.TestCase):
 
     def test_типы_опознаются_МЕТКОЙ(self):
         from typhon_heavy import facade_kit
-        исходник = io.open(ТАБЛИЦЫ, encoding="utf-8").read()
+        with io.open(ТАБЛИЦЫ, encoding="utf-8") as file:
+            исходник = file.read()
         self.assertIn("@typhon_type", исходник)
         self.assertNotIn("(TyphonCustomType)", исходник,
                          "наследование осталось — фасад тянет Typhon ради двух полей")
@@ -106,7 +109,8 @@ class ФасадБезTyphon(unittest.TestCase):
         """⚠ Импортируй пакет что-нибудь из Typhon — вся затея рассыпалась бы: фасад тянул бы
         Typhon через него, только не напрямую, а через шаг."""
         путь = os.path.join(_КОРЕНЬ, "typhon_heavy", "facade_kit.py")
-        дерево = ast.parse(io.open(путь, encoding="utf-8").read())
+        with io.open(путь, encoding="utf-8") as file:
+            дерево = ast.parse(file.read())
         for узел in ast.walk(дерево):
             модуль = None
             if isinstance(узел, ast.ImportFrom) and узел.module:

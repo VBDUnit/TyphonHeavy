@@ -8,7 +8,6 @@ DANGER_run_in_current_process=True — в текущем процессе. Ра�
 внутреннее ядро напрямую), здесь закрываем: оба режима, входные данные, сохранение топологии ссылок через
 процесс, распространение ошибок, выгорание, проверка влезания серотонина в 32 бита, асинхронный путь."""
 
-import asyncio
 import os
 import sys
 import unittest
@@ -202,14 +201,17 @@ class TestSerotoninTransportCheck(_Base):
         self.assertTrue(r.ok)
 
 
-class TestAsyncPath(_Base):
-    def test_run_async(self):
-        r = asyncio.run(run_async("7 * 6", BIG))
+class TestAsyncPath(unittest.IsolatedAsyncioTestCase):
+    async def asyncTearDown(self):
+        await typhon_heavy.aclose()
+
+    async def test_run_async(self):
+        r = await run_async("7 * 6", BIG)
         self.assertTrue(r.ok)
         self.assertEqual(r.value, 42)
 
-    def test_run_async_inputs(self):
-        r = asyncio.run(run_async("a + b", BIG, inputs={"a": 20, "b": 22}))
+    async def test_run_async_inputs(self):
+        r = await run_async("a + b", BIG, inputs={"a": 20, "b": 22})
         self.assertTrue(r.ok)
         self.assertEqual(r.value, 42)
 

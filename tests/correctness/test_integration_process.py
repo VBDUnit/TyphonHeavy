@@ -23,7 +23,7 @@ from decimal import Decimal
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
 
-from typhon_heavy import run, run_async, analyze, ErrorKind
+from typhon_heavy import run, run_async, analyze, aclose, ErrorKind
 from typhon_heavy.api import _shutdown
 
 BIG = 50_000_000
@@ -241,7 +241,10 @@ class TestPoolConcurrency(_Base):
     def test_concurrent_async_runs(self):
         async def go():
             tasks = [run_async("x * x", BIG, inputs={"x": n}) for n in range(12)]
-            return await asyncio.gather(*tasks)
+            try:
+                return await asyncio.gather(*tasks)
+            finally:
+                await aclose()
 
         results = asyncio.run(go())
         self.assertEqual([r.ok for r in results], [True] * 12)
