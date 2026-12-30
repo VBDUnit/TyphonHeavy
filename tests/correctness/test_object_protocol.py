@@ -79,6 +79,18 @@ class Семантика(unittest.TestCase):
         self.assertEqual(значение("a = seg.make([1])\na += seg.make([2])\na[0] += 10\nrepr(a)"),
                          "<Segment [11, 2]>")
 
+    def test_augmented_facade_precedence(self):
+        self.assertEqual(значение("n = 2\nn += seg.make([3])\nn *= 2\nrepr(n)"),
+                         "<Segment [5, 5]>")
+        # A segment is iterable. List += must still consult the reflected operator,
+        # while dictionary |= explicitly accepts a source of key/value pairs.
+        for op in ('+', '*'):
+            with self.subTest(op=op):
+                result = прогон(f"items = []\nitems {op}= seg.make([1, 2])")
+                self.assertEqual(result.error.kind, ErrorKind.TYPE)
+                self.assertIn(f"unsupported operand type(s) for {op}", result.error.message)
+        self.assertEqual(значение("d = {}\nd |= seg.make([(1, 2)])\nd"), {1: 2})
+
     def test_augmented_index_uses_original_value_and_receiver(self):
         self.assertEqual(значение("""a = seg.make([2])
 events = []
