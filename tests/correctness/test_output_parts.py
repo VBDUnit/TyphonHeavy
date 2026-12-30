@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Dmitry Moskvin (VBDUnit)
 """Cost, cleanup and wire ordering at the host boundary."""
+from errno import EINVAL
 import posixpath
 import unittest
 from types import SimpleNamespace
@@ -40,12 +41,57 @@ class PartsTest(unittest.TestCase):
                 self.assertEqual(closed, [self.ev.serotonin])
                 self.assertEqual(self.cortisol.current, 0)
 
+    def test_named_bytes_use_only_the_first_header(self):
+        writer = self.make()
+        with patch.object(output, 'WINDOW', 2):
+            writer.write(True, [b'abc'], {'id_tail': 'Отчёт', 'extension': 'csv', 'end': ''})
+            writer.write(True, [b''], {'id_tail': 'Empty', 'end': ''})
+            writer.write(True, [b'x'], {'extension': 'dat', 'end': ''})
+        self.assertEqual(self.frames, [
+            ('piece', (True, True, 'named_bytes', (None, 'Отчёт'), 'csv', 3), b'ab', False),
+            ('piece', None, b'c', True),
+            ('piece', (True, True, 'named_bytes', (None, 'Empty'), 'bin', 0), b'', True),
+            ('piece', (True, True, 'bytes', None, 'dat', 1), b'x', True),
+        ])
+        self.assertEqual(self.cortisol.current, 0)
+
+    def test_invalid_naming_does_not_send_a_frame(self):
+        for publish, args, kwargs in (
+                (False, [b'x'], {'id_tail': 'local'}),
+                (True, [b'x', b'y'], {'id_tail': 'both'}),
+                (True, ['text'], {'id_tail': 'name'}),
+                (True, [b'x'], {'id_tail': ''}),
+                (True, [b'x'], {'extension': '.txt'}),
+                (True, [], {'file': 'a', 'id_tail': 'b'})):
+            with self.subTest(publish=publish, kwargs=kwargs):
+                writer = self.make()
+                with self.assertRaises(TyphonError) as error:
+                    writer.write(publish, args, kwargs.copy())
+                self.assertEqual(error.exception.kind, ErrorKind.TYPE)
+                self.assertEqual(self.frames, [])
+
+    def test_host_can_refuse_a_name_and_accept_the_next_call(self):
+        def sink(*frame):
+            if frame[1][2] == 'named_bytes':
+                raise OSError(EINVAL, 'private host details')
+            self.frames.append(frame)
+
+        writer = self.make(sink=sink)
+        with self.assertRaises(TyphonError) as error:
+            writer.write(True, [b'x'], {'id_tail': 'bad__tail'})
+        self.assertEqual(error.exception.kind, ErrorKind.VALUE)
+        self.assertIn('id_tail', error.exception.message)
+        self.assertNotIn('private', error.exception.message)
+        writer.write(True, [b'y'], {'end': ''})
+        self.assertEqual(self.frames, [('piece', (True, True, 'bytes', None, 'bin', 1), b'y', True)])
+        self.assertEqual(self.cortisol.current, 0)
+
     def test_exact_charge_for_transfer_only(self):
         for size in (0, 1, 2, output.WINDOW - 1, output.WINDOW, output.WINDOW + 1):
             with self.subTest(size=size):
                 parts = self.make()
                 before = self.ev.serotonin.remaining
-                parts._binary(b'a' * size, None, 'bin')
+                parts._binary(b'a' * size, None, 'bin', None)
                 self.assertEqual(before - self.ev.serotonin.remaining, 1 + size)
                 self.assertEqual(sum(r[3] for r in self.frames), 1)
                 self.assertEqual([r[2] for r in self.frames],
@@ -66,7 +112,7 @@ class PartsTest(unittest.TestCase):
         writer = self.make()
         start = self.ev.serotonin.remaining
         for _ in range(100):
-            writer._binary(b'x', None, 'bin')
+            writer._binary(b'x', None, 'bin', None)
         self.assertEqual(start - self.ev.serotonin.remaining, 200)
         self.assertEqual(self.cortisol.current, 0)
 
@@ -81,7 +127,7 @@ class PartsTest(unittest.TestCase):
         for budget in (1, 2):
             writer = self.make(budget)
             with self.assertRaises(TyphonError) as error:
-                writer._binary(b'x', None, 'bin')
+                writer._binary(b'x', None, 'bin', None)
             self.assertEqual(error.exception.kind, ErrorKind.BURNOUT)
             self.assertEqual(self.frames, [])
 

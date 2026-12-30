@@ -22,6 +22,32 @@ from typhon_heavy.values import DANGER_math as матем
 from typhon_heavy.values import DANGER_regex as регекс
 
 
+class SectionTests(unittest.TestCase):
+    def test_chapters_match_full_help_and_respect_run_options(self):
+        chapters = ("syntax", "builtins", "imports", "with", "files", "limits",
+                    "calls", "types", "result", "speed", "errors")
+        for files in (False, True):
+            for delete in (False, True):
+                with self.subTest(files=files, delete=delete):
+                    params = {"script_files": files, "allow_del": delete}
+                    full = typhon_heavy.get_language_prompt(params)
+                    sections = {key: язык.section(key, params) for key in chapters}
+                    self.assertEqual("del xs[i]" in sections["syntax"], delete)
+                    self.assertEqual("no open()" in sections["limits"], not files)
+                    self.assertEqual("files from `open`" in sections["with"], files)
+                    self.assertEqual(bool(sections["files"]), files)
+                    self.assertIn('id_tail="Report"', sections["result"])
+                    position = 0
+                    for key, part in sections.items():
+                        if key == "files" and not files:
+                            continue
+                        self.assertTrue(part, key)
+                        position = full.index(part, position) + len(part)
+                    self.assertEqual(position, len(full))
+        with self.assertRaises(KeyError):
+            язык.section("unknown")
+
+
 class ПромптНеМожетОтстать(unittest.TestCase):
     """⚠ ГЛАВНЫЙ КЛАСС. Способ проверки: подсунуть фиктивное имя в белый список и убедиться,
     что оно попало в промпт БЕЗ правки текста промпта.
